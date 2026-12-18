@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import { ChampaShield } from '../../components/ChampaShield';
 import { useApp } from '../../context/AppContext';
 import { Clock, MapPin, Lock, CheckCircle2 } from 'lucide-react';
-import { storageAdapter } from '../../repositories/storageAdapter';
-import type { Convocatoria, Player } from '../../types/domain';
 
 interface FamilyRsvpPageProps {
   convId: string;
@@ -20,13 +18,9 @@ function getThursdayCutoff(fechaHoraIso: string): Date {
 }
 
 export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
-  const { submitRsvp } = useApp();
+  const { submitRsvp, convocatorias, allPlayers } = useApp();
 
-  // Read directly from storage so it works for any division without login
-  const allConvs = storageAdapter.get<Convocatoria[]>('convocatorias', []);
-  const allPlayers = storageAdapter.get<Player[]>('players', []);
-
-  const conv = allConvs.find((c) => c.id === convId) ?? null;
+  const conv = convocatorias.find((c) => c.id === convId) ?? null;
   const divisionPlayers = conv
     ? allPlayers
         .filter((p) => p.divisionId === conv.divisionId && p.activo)
