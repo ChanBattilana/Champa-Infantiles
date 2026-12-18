@@ -11,11 +11,17 @@ import { FlagsModule } from './modules/flags/FlagsModule';
 import { StatsModule } from './modules/stats/StatsModule';
 import { SocialEventsModule } from './modules/social/SocialEventsModule';
 import { TeamsModule } from './modules/teams/TeamsModule';
+import { FamilyRsvpPage } from './modules/convocatorias/FamilyRsvpPage';
 import type { ModuleId } from './types/domain';
 
 const AppShell: React.FC = () => {
   const { session } = useApp();
   const [activeModule, setActiveModule] = useState<ModuleId>('inicio');
+
+  const convId = new URLSearchParams(window.location.search).get('conv');
+  if (convId) {
+    return <FamilyRsvpPage convId={convId} />;
+  }
 
   if (!session) {
     return <LoginScreen />;
