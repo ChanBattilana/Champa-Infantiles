@@ -49,8 +49,8 @@ export const Layout: React.FC<LayoutProps> = ({ activeModule, onSelectModule, ch
       {/* Top Institutional Header */}
       <header className="sticky top-0 z-30 bg-[#08244b] text-white border-b-2 border-[#f4ad18]">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <ChampaShield className="w-7 h-8 shrink-0" />
+          <div className="flex items-center gap-3 min-w-0">
+            <ChampaShield className="w-10 h-10 shrink-0 drop-shadow-sm" />
             <div className="leading-tight truncate">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm sm:text-base tracking-tight">Champagnat</span>

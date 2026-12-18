@@ -14,6 +14,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import type { EquipoCategoria, Player, Sede } from '../../types/domain';
 import { PlayerImporterModal } from './PlayerImporterModal';
+import { AdminOnlyOverlay } from '../../components/AdminOnlyOverlay';
 
 export const PlayersModule: React.FC = () => {
   const {
@@ -331,6 +332,10 @@ export const PlayersModule: React.FC = () => {
       )}
 
       {/* Table */}
+      <AdminOnlyOverlay
+        isAdmin={isAdmin}
+        message="La gestión del padrón y los datos médicos sensibles son exclusivos para administradores."
+      >
       <div className="bg-white border border-slate-300 rounded overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
@@ -484,6 +489,7 @@ export const PlayersModule: React.FC = () => {
           </tbody>
         </table>
       </div>
+      </AdminOnlyOverlay>
 
       {/* Edit Side Panel (Admin) */}
       {editingPlayer && isAdmin && (

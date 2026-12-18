@@ -26,7 +26,7 @@ export const LoginScreen: React.FC = () => {
       <div className="w-full max-w-md bg-white border border-slate-300 rounded-md overflow-hidden">
         {/* Top institutional bar */}
         <div className="bg-[#08244b] text-white px-6 py-5 border-b-4 border-[#f4ad18] flex items-center gap-4">
-          <ChampaShield className="w-11 h-12 shrink-0" />
+          <ChampaShield className="w-14 h-14 shrink-0 drop-shadow-sm" />
           <div>
             <p className="text-[11px] uppercase tracking-widest text-[#f4ad18] font-semibold">
               Club Champagnat
