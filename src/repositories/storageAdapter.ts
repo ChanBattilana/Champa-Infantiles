@@ -14,7 +14,11 @@ class HybridStorageAdapter implements StorageAdapter {
     try {
       const raw = window.localStorage.getItem(this.prefix + key);
       if (!raw) return fallback;
-      return JSON.parse(raw) as T;
+      const parsed = JSON.parse(raw) as T;
+      if (Array.isArray(fallback) && !Array.isArray(parsed)) {
+        return fallback;
+      }
+      return parsed;
     } catch {
       return fallback;
     }
