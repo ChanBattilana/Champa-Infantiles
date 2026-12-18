@@ -34,6 +34,9 @@ export default async function handler(req: Request): Promise<Response> {
     if (data?.result) {
       try {
         parsed = JSON.parse(data.result);
+        if (typeof parsed === 'string') {
+          parsed = JSON.parse(parsed);
+        }
       } catch {
         parsed = data.result;
       }
@@ -59,7 +62,7 @@ export default async function handler(req: Request): Promise<Response> {
         Authorization: `Bearer ${token}`,
         'content-type': 'application/json',
       },
-      body: JSON.stringify(JSON.stringify(body.value)),
+      body: JSON.stringify(body.value),
     });
 
     return new Response(JSON.stringify({ ok: true }), {

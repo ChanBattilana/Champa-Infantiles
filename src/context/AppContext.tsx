@@ -117,16 +117,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Hydrate shared state from Vercel Upstash Redis on mount
   useEffect(() => {
-    storageAdapter.getRemote<Player[]>('players').then((v) => v && setAllPlayers(v));
-    storageAdapter.getRemote<Convocatoria[]>('convocatorias').then((v) => v && setAllConvocatorias(v));
-    storageAdapter.getRemote<AttendanceSession[]>('attendance').then((v) => v && setAllAttendance(v));
-    storageAdapter.getRemote<Notice[]>('notices').then((v) => v && setAllNotices(v));
-    storageAdapter.getRemote<FlagRecord[]>('flags').then((v) => v && setAllFlags(v));
-    storageAdapter.getRemote<SocialEvent[]>('socialEvents').then((v) => v && setAllSocialEvents(v));
+    storageAdapter.getRemote<Player[]>('players').then((v) => Array.isArray(v) && setAllPlayers(v));
+    storageAdapter.getRemote<Convocatoria[]>('convocatorias').then((v) => Array.isArray(v) && setAllConvocatorias(v));
+    storageAdapter.getRemote<AttendanceSession[]>('attendance').then((v) => Array.isArray(v) && setAllAttendance(v));
+    storageAdapter.getRemote<Notice[]>('notices').then((v) => Array.isArray(v) && setAllNotices(v));
+    storageAdapter.getRemote<FlagRecord[]>('flags').then((v) => Array.isArray(v) && setAllFlags(v));
+    storageAdapter.getRemote<SocialEvent[]>('socialEvents').then((v) => Array.isArray(v) && setAllSocialEvents(v));
     storageAdapter
       .getRemote<Record<DivisionId, DivisionSettings>>('settings')
-      .then((v) => v && setAllSettings(v));
-    storageAdapter.getRemote<AuditLogEntry[]>('auditLog').then((v) => v && setAllAuditLog(v));
+      .then((v) => v && typeof v === 'object' && !Array.isArray(v) && setAllSettings(v));
+    storageAdapter.getRemote<AuditLogEntry[]>('auditLog').then((v) => Array.isArray(v) && setAllAuditLog(v));
   }, []);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
