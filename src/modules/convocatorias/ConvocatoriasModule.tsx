@@ -30,6 +30,7 @@ export const ConvocatoriasModule: React.FC = () => {
     players,
     convocatorias,
     addConvocatoria,
+    updateConvocatoria,
     deleteConvocatoria,
     submitRsvp,
     showToast,
@@ -62,6 +63,61 @@ export const ConvocatoriasModule: React.FC = () => {
   const selected = convocatorias.find((c) => c.id === selectedId) ?? convocatorias[0] ?? null;
 
   const isClosed = selected ? new Date() > getThursdayCutoff(selected.fechaHora) : false;
+
+  const handleGenerateRecurring = () => {
+    if (!session) return;
+    const now = new Date();
+    const getNextDay = (targetDay: number) => {
+      const d = new Date(now);
+      const diff = (targetDay - d.getDay() + 7) % 7 || 7;
+      d.setDate(d.getDate() + diff);
+      return d.toISOString().slice(0, 10);
+    };
+    const lunes = getNextDay(1);
+    const miercoles = getNextDay(3);
+    addConvocatoria({
+      divisionId: session.divisionId,
+      titulo: `Entrenamiento Lunes (${lunes})`,
+      tipo: 'ENTRENAMIENTO',
+      fechaHora: `${lunes}T18:00`,
+      lugarSede: 'Sede KDT / EDP',
+      puntoEncuentro: 'Cancha asignada',
+      googleMapsUrl: '',
+      infoAdicional: 'Entrenamiento recurrente',
+      esRecurrente: true,
+      createdBy: session.actorName,
+    });
+    addConvocatoria({
+      divisionId: session.divisionId,
+      titulo: `Entrenamiento Miércoles (${miercoles})`,
+      tipo: 'ENTRENAMIENTO',
+      fechaHora: `${miercoles}T18:00`,
+      lugarSede: 'Sede KDT / EDP',
+      puntoEncuentro: 'Cancha asignada',
+      googleMapsUrl: '',
+      infoAdicional: 'Entrenamiento recurrente',
+      esRecurrente: true,
+      createdBy: session.actorName,
+    });
+    showToast('Entrenamientos de Lunes y Miércoles pre-armados');
+  };
+
+  const handleCopyNoRespondidos = (c: Convocatoria) => {
+    const pendientes = activePlayers.filter((p) => !c.responses[p.id]);
+    const link = `${window.location.origin}/?conv=${c.id}`;
+    const text = [
+      `*CLUB CHAMPAGNAT — ${c.divisionId}*`,
+      `Pendientes de confirmar para *${c.titulo}*:`,
+      '',
+      ...(pendientes.length > 0
+        ? pendientes.map((p) => `- ${p.apellido}, ${p.nombre}`)
+        : ['Todos respondieron.']),
+      '',
+      `Confirmar acá: ${link}`,
+    ].join('\n');
+    navigator.clipboard.writeText(text);
+    showToast(`Copiado reporte de ${pendientes.length} no respondidos`);
+  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,13 +203,22 @@ export const ConvocatoriasModule: React.FC = () => {
           </p>
         </div>
         {isAdmin && (
-          <button
-            type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            className="h-9 px-3 bg-[#08244b] hover:bg-[#0f366e] text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer self-start"
-          >
-            <Plus className="w-3.5 h-3.5" /> Nueva convocatoria
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleGenerateRecurring}
+              className="h-9 px-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded cursor-pointer"
+            >
+              Pre-armar Lunes y Miércoles
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreate((v) => !v)}
+              className="h-9 px-3 bg-[#08244b] hover:bg-[#0f366e] text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Nueva convocatoria
+            </button>
+          </div>
         )}
       </div>
 
@@ -261,17 +326,17 @@ export const ConvocatoriasModule: React.FC = () => {
 
       {/* Convocatoria selector tabs */}
       {convocatorias.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 overflow-x-auto pb-1">
           {convocatorias.map((c) => (
             <button
               key={c.id}
               type="button"
               onClick={() => setSelectedId(c.id)}
-              className={`px-3 py-1.5 rounded border text-xs font-semibold cursor-pointer ${
+              className={`px-3 py-1.5 rounded border text-xs font-semibold cursor-pointer shrink-0 ${
                 selected?.id === c.id
                   ? 'bg-[#08244b] text-white border-[#08244b]'
                   : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-              }`}
+              } ${c.suspendida ? 'opacity-60 line-through' : ''}`}
             >
               {c.titulo}
             </button>
@@ -338,6 +403,31 @@ export const ConvocatoriasModule: React.FC = () => {
                 {copiedId === selected.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 Copiar texto para WhatsApp
               </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopyNoRespondidos(selected)}
+                  className="h-8 px-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-[11px] font-semibold rounded cursor-pointer"
+                >
+                  Copiar no respondidos
+                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateConvocatoria(selected.id, { suspendida: !selected.suspendida })
+                    }
+                    className={`h-8 px-2 border text-[11px] font-semibold rounded cursor-pointer ${
+                      selected.suspendida
+                        ? 'bg-amber-50 border-amber-300 text-amber-800'
+                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {selected.suspendida ? 'Reactivar fecha' : 'Suspender fecha'}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Family RSVP Flow */}

@@ -12,15 +12,21 @@ import { StatsModule } from './modules/stats/StatsModule';
 import { SocialEventsModule } from './modules/social/SocialEventsModule';
 import { TeamsModule } from './modules/teams/TeamsModule';
 import { FamilyRsvpPage } from './modules/convocatorias/FamilyRsvpPage';
+import { FamilySocialRsvpPage } from './modules/social/FamilySocialRsvpPage';
 import type { ModuleId } from './types/domain';
 
 const AppShell: React.FC = () => {
   const { session } = useApp();
   const [activeModule, setActiveModule] = useState<ModuleId>('inicio');
 
-  const convId = new URLSearchParams(window.location.search).get('conv');
+  const params = new URLSearchParams(window.location.search);
+  const convId = params.get('conv');
   if (convId) {
     return <FamilyRsvpPage convId={convId} />;
+  }
+  const socialId = params.get('social');
+  if (socialId) {
+    return <FamilySocialRsvpPage socialId={socialId} />;
   }
 
   if (!session) {

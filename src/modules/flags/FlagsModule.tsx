@@ -1,129 +1,111 @@
-import React, { useState } from 'react';
-import { Plus, Trash2, Flag } from 'lucide-react';
+import React from 'react';
+import * as XLSX from 'xlsx';
+import { Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import type { FlagRecord } from '../../types/domain';
+
+const ROUNDS = [
+  { key: 'ronda1', label: 'Ronda 1' },
+  { key: 'ronda2', label: 'Ronda 2' },
+  { key: 'ronda3', label: 'Ronda 3' },
+  { key: 'ronda4', label: 'Ronda 4' },
+] as const;
 
 export const FlagsModule: React.FC = () => {
-  const { session, players, flags, addFlag, deleteFlag } = useApp();
+  const { session, players, flagRounds, toggleFlagRound } = useApp();
+
   const activePlayers = players
     .filter((p) => p.activo)
     .sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre));
 
-  const [playerId, setPlayerId] = useState('');
-  const [tipo, setTipo] = useState<FlagRecord['tipo']>('COMPANERISMO');
-  const [motivo, setMotivo] = useState('');
-
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session || !playerId || !motivo.trim()) return;
-    addFlag({
-      divisionId: session.divisionId,
-      fecha: new Date().toISOString().slice(0, 10),
-      playerId,
-      tipo,
-      motivo: motivo.trim(),
-      createdBy: session.actorName,
+  const handleExport = () => {
+    const rows = activePlayers.map((p) => {
+      const r = flagRounds[p.id];
+      return {
+        Division: session?.divisionId ?? '',
+        Nombre_y_Apellido: `${p.apellido}, ${p.nombre}`,
+        Ronda_1: r?.ronda1 ? 'Recibido' : 'Pendiente',
+        Ronda_2: r?.ronda2 ? 'Recibido' : 'Pendiente',
+        Ronda_3: r?.ronda3 ? 'Recibido' : 'Pendiente',
+        Ronda_4: r?.ronda4 ? 'Recibido' : 'Pendiente',
+      };
     });
-    setPlayerId('');
-    setMotivo('');
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Banderas');
+    XLSX.writeFile(wb, `Champa_${session?.divisionId}_Banderas.xlsx`);
   };
 
   return (
     <div className="space-y-5">
-      <div className="border-b border-slate-200 pb-4">
-        <h1 className="text-xl font-bold text-[#08244b] tracking-tight">
-          Banderas y Reconocimientos — {session?.divisionId}
-        </h1>
-        <p className="text-xs text-slate-500">
-          Registro de valores del club, compromiso y seguimiento individual
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <h1 className="text-xl font-bold text-[#08244b] tracking-tight">
+            Banderas — {session?.divisionId}
+          </h1>
+          <p className="text-xs text-slate-500">
+            Control por ronda (tocar cada celda para alternar Recibido / Pendiente)
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExport}
+          className="h-9 px-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer self-start"
+        >
+          <Download className="w-3.5 h-3.5" /> Exportar Excel
+        </button>
       </div>
 
-      <form onSubmit={handleAdd} className="bg-white border border-slate-300 rounded p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs items-end">
-        <div>
-          <label className="block font-semibold text-slate-600 mb-1">Jugador *</label>
-          <select
-            required
-            value={playerId}
-            onChange={(e) => setPlayerId(e.target.value)}
-            className="w-full h-9 px-2 bg-white border border-slate-300 rounded"
-          >
-            <option value="">Seleccionar...</option>
-            {activePlayers.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.apellido}, {p.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block font-semibold text-slate-600 mb-1">Tipo</label>
-          <select
-            value={tipo}
-            onChange={(e) => setTipo(e.target.value as FlagRecord['tipo'])}
-            className="w-full h-9 px-2 bg-white border border-slate-300 rounded"
-          >
-            <option value="COMPANERISMO">Compañerismo</option>
-            <option value="COMPROMISO">Compromiso</option>
-            <option value="DESTACADO">Destacado</option>
-            <option value="ATENCION">Atención / Seguimiento</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block font-semibold text-slate-600 mb-1">Motivo *</label>
-          <input
-            type="text"
-            required
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            placeholder="Observación breve..."
-            className="w-full h-9 px-2.5 border border-slate-300 rounded"
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="h-9 px-4 bg-[#08244b] text-white font-semibold rounded flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" /> Registrar
-        </button>
-      </form>
-
-      <div className="bg-white border border-slate-300 rounded divide-y divide-slate-200">
-        {flags.length === 0 ? (
-          <p className="p-6 text-center text-xs text-slate-500">Sin registros en esta división.</p>
-        ) : (
-          flags.map((f) => {
-            const p = players.find((x) => x.id === f.playerId);
-            return (
-              <div key={f.id} className="p-4 flex items-start justify-between gap-3 text-xs">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Flag className="w-3.5 h-3.5 text-[#f4ad18]" />
-                    <span className="font-bold text-slate-900">
-                      {p ? `${p.apellido}, ${p.nombre}` : 'Jugador'}
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-bold">
-                      {f.tipo}
-                    </span>
-                    <span className="text-slate-400 tabular-nums">{f.fecha}</span>
-                  </div>
-                  <p className="text-slate-700">{f.motivo}</p>
-                  <p className="text-[11px] text-slate-400">Por {f.createdBy}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => deleteFlag(f.id)}
-                  className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            );
-          })
-        )}
+      <div className="bg-white border border-slate-300 rounded overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold uppercase text-[11px]">
+            <tr>
+              <th className="p-2.5">Nombre y Apellido</th>
+              {ROUNDS.map((r) => (
+                <th key={r.key} className="p-2.5 text-center">
+                  {r.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {activePlayers.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="p-6 text-center text-slate-500">
+                  No hay jugadores activos en esta división.
+                </td>
+              </tr>
+            ) : (
+              activePlayers.map((p) => {
+                const state = flagRounds[p.id];
+                return (
+                  <tr key={p.id} className="hover:bg-slate-50">
+                    <td className="p-2.5 font-bold text-slate-900">
+                      {p.apellido}, {p.nombre}
+                    </td>
+                    {ROUNDS.map((r) => {
+                      const recibido = Boolean(state?.[r.key]);
+                      return (
+                        <td key={r.key} className="p-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleFlagRound(p.id, r.key)}
+                            className={`px-2.5 py-1 rounded border text-[11px] font-semibold cursor-pointer transition-colors ${
+                              recibido
+                                ? 'bg-emerald-700 text-white border-emerald-700'
+                                : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
+                            }`}
+                          >
+                            {recibido ? 'Recibido' : 'Pendiente'}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

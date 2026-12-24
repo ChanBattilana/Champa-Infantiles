@@ -70,30 +70,28 @@ export const HomeModule: React.FC<HomeModuleProps> = ({ onNavigate }) => {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {/* Documentación */}
-        <div className="bg-white border border-slate-300 rounded p-4 flex flex-col justify-between gap-3">
+        {/* Documentación - fondo amarillo suave, borde amarillo fuerte, tipografia marron, datos en naranja */}
+        <div className="bg-amber-50 border-2 border-amber-400 rounded p-4 flex flex-col justify-between gap-3">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
                 Documentación {settings.cycleYear}
               </p>
-              <p className="text-2xl font-bold text-[#08244b] tabular-nums mt-1">
+              <p className="text-2xl font-extrabold text-orange-600 tabular-nums mt-1">
                 {pendingDocsCount}{' '}
-                <span className="text-xs font-normal text-slate-500">pendientes</span>
+                <span className="text-xs font-semibold text-amber-900">pendientes</span>
               </p>
             </div>
-            <FileWarning
-              className={`w-5 h-5 ${pendingDocsCount > 0 ? 'text-[#f4ad18]' : 'text-emerald-600'}`}
-            />
+            <FileWarning className="w-5 h-5 text-orange-600" />
           </div>
-          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-            <span className="text-slate-600 tabular-nums">
-              Límite: <strong>{settings.docDeadline}</strong>
+          <div className="flex items-center justify-between pt-2 border-t border-amber-200 text-xs">
+            <span className="text-amber-900 tabular-nums">
+              Límite: <strong className="text-orange-700">{settings.docDeadline}</strong>
             </span>
             <button
               type="button"
               onClick={() => onNavigate('documentacion')}
-              className="text-[#08244b] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-amber-950 font-bold hover:underline flex items-center gap-1 cursor-pointer"
             >
               Ver listado <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -130,21 +128,21 @@ export const HomeModule: React.FC<HomeModuleProps> = ({ onNavigate }) => {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Distribución por sede
+                Distribución por sede (Plantel activo)
               </p>
               <div className="flex items-center gap-4 mt-1 tabular-nums">
                 <span className="text-lg font-bold text-[#08244b]">
-                  KDT: {activePlayers.filter((p) => p.sede === 'KDT').length}
+                  KDT: {activePlayers.filter((p) => p.sede === 'KDT').length} jugadores
                 </span>
                 <span className="text-lg font-bold text-[#08244b]">
-                  EDP: {activePlayers.filter((p) => p.sede === 'EDP').length}
+                  EDP: {activePlayers.filter((p) => p.sede === 'EDP').length} jugadores
                 </span>
               </div>
             </div>
             <Users className="w-5 h-5 text-[#08244b]" />
           </div>
           <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-            <span className="text-slate-600">Asistencia diferenciada</span>
+            <span className="text-slate-600">Asistencia diferenciada por sede</span>
             <button
               type="button"
               onClick={() => onNavigate('asistencia')}

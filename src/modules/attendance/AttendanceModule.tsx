@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Check, X, Save, History } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { Check, X, Save, History, Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { ActivityType, AttendanceStatus, MatchVenue, Sede } from '../../types/domain';
 
@@ -70,6 +71,23 @@ export const AttendanceModule: React.FC = () => {
   const presentCount = activePlayers.filter((p) => records[p.id] === 'PRESENTE').length;
   const absentCount = activePlayers.filter((p) => records[p.id] === 'AUSENTE').length;
 
+  const handleExport = (format: 'xlsx' | 'csv') => {
+    const rows = activePlayers.map((p) => ({
+      Division: session?.divisionId ?? '',
+      Fecha: fecha,
+      Actividad: tipoActividad,
+      Sede_Filtro: tipoActividad === 'ENTRENAMIENTO' ? sedeEntrenamiento : matchVenue ?? 'AMBAS',
+      Apellido: p.apellido,
+      Nombre: p.nombre,
+      Sede_Jugador: p.sede,
+      Estado: records[p.id] ?? 'SIN_MARCAR',
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Asistencia');
+    XLSX.writeFile(wb, `Champa_${session?.divisionId}_Asistencia_${fecha}.${format}`);
+  };
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -82,7 +100,14 @@ export const AttendanceModule: React.FC = () => {
             Entrenamiento filtra por sede (KDT o EDP). Partido incluye ambas sedes.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport('xlsx')}
+            className="h-9 px-3 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> Excel
+          </button>
           <button
             type="button"
             onClick={markAllPresent}

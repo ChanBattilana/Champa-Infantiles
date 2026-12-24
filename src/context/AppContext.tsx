@@ -7,10 +7,13 @@ import type {
   DivisionId,
   DivisionSettings,
   FlagRecord,
+  FlagRoundPlayer,
   Notice,
   Player,
   Role,
   SocialEvent,
+  SocialRsvp,
+  TeamFormationHistory,
 } from '../types/domain';
 import { storageAdapter } from '../repositories/storageAdapter';
 import {
@@ -70,6 +73,15 @@ interface AppContextValue {
 
   addSocialEvent: (event: Omit<SocialEvent, 'id' | 'createdAt'>) => void;
   deleteSocialEvent: (id: string) => void;
+  submitSocialRsvp: (eventId: string, rsvp: Omit<SocialRsvp, 'id' | 'updatedAt'> & { id?: string }) => void;
+  toggleSocialPayment: (eventId: string, rsvpId: string) => void;
+  importSocialRsvps: (eventId: string, rsvps: Omit<SocialRsvp, 'id' | 'updatedAt'>[]) => void;
+
+  flagRounds: Record<string, FlagRoundPlayer>;
+  toggleFlagRound: (playerId: string, round: 'ronda1' | 'ronda2' | 'ronda3' | 'ronda4') => void;
+
+  teamFormations: TeamFormationHistory[];
+  saveTeamFormation: (formation: Omit<TeamFormationHistory, 'id' | 'createdAt'>) => void;
 
   updateSettings: (patch: Partial<DivisionSettings>) => void;
 
@@ -114,6 +126,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [allAuditLog, setAllAuditLog] = useState<AuditLogEntry[]>(() =>
     storageAdapter.get<AuditLogEntry[]>('auditLog', [])
   );
+  const [flagRounds, setFlagRounds] = useState<Record<string, FlagRoundPlayer>>(() =>
+    storageAdapter.get<Record<string, FlagRoundPlayer>>('flagRounds', {})
+  );
+  const [allTeamFormations, setAllTeamFormations] = useState<TeamFormationHistory[]>(() =>
+    storageAdapter.get<TeamFormationHistory[]>('teamFormations', [])
+  );
 
   // Hydrate shared state from Vercel Upstash Redis on mount
   useEffect(() => {
@@ -127,6 +145,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .getRemote<Record<DivisionId, DivisionSettings>>('settings')
       .then((v) => v && typeof v === 'object' && !Array.isArray(v) && setAllSettings(v));
     storageAdapter.getRemote<AuditLogEntry[]>('auditLog').then((v) => Array.isArray(v) && setAllAuditLog(v));
+    storageAdapter
+      .getRemote<Record<string, FlagRoundPlayer>>('flagRounds')
+      .then((v) => v && typeof v === 'object' && !Array.isArray(v) && setFlagRounds(v));
+    storageAdapter
+      .getRemote<TeamFormationHistory[]>('teamFormations')
+      .then((v) => Array.isArray(v) && setAllTeamFormations(v));
   }, []);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -242,6 +266,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const auditLog = useMemo(
     () => allAuditLog.filter((a) => a.division_id === currentDivision),
     [allAuditLog, currentDivision]
+  );
+  const teamFormations = useMemo(
+    () => allTeamFormations.filter((t) => t.divisionId === currentDivision),
+    [allTeamFormations, currentDivision]
   );
 
   // Players CRUD
@@ -607,6 +635,114 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
+  const submitSocialRsvp = useCallback(
+    (eventId: string, rsvp: Omit<SocialRsvp, 'id' | 'updatedAt'> & { id?: string }) => {
+      const id = rsvp.id ?? uid('srsvp');
+      const entry: SocialRsvp = {
+        ...rsvp,
+        id,
+        updatedAt: new Date().toISOString(),
+      };
+      setAllSocialEvents((prev) => {
+        const next = prev.map((ev) =>
+          ev.id === eventId ? { ...ev, rsvps: { ...(ev.rsvps ?? {}), [id]: entry } } : ev
+        );
+        storageAdapter.set('socialEvents', next);
+        return next;
+      });
+      showToast('Confirmación social registrada');
+    },
+    [showToast]
+  );
+
+  const toggleSocialPayment = useCallback((eventId: string, rsvpId: string) => {
+    setAllSocialEvents((prev) => {
+      const next = prev.map((ev) => {
+        if (ev.id !== eventId || !ev.rsvps?.[rsvpId]) return ev;
+        const curr = ev.rsvps[rsvpId];
+        return {
+          ...ev,
+          rsvps: {
+            ...ev.rsvps,
+            [rsvpId]: { ...curr, pagado: !curr.pagado, updatedAt: new Date().toISOString() },
+          },
+        };
+      });
+      storageAdapter.set('socialEvents', next);
+      return next;
+    });
+  }, []);
+
+  const importSocialRsvps = useCallback(
+    (eventId: string, rsvps: Omit<SocialRsvp, 'id' | 'updatedAt'>[]) => {
+      const now = new Date().toISOString();
+      setAllSocialEvents((prev) => {
+        const next = prev.map((ev) => {
+          if (ev.id !== eventId) return ev;
+          const nextMap = { ...(ev.rsvps ?? {}) };
+          for (const r of rsvps) {
+            const id = uid('srsvp');
+            nextMap[id] = { ...r, id, updatedAt: now };
+          }
+          return { ...ev, rsvps: nextMap };
+        });
+        storageAdapter.set('socialEvents', next);
+        return next;
+      });
+      showToast(`Se importaron ${rsvps.length} familias`);
+    },
+    [showToast]
+  );
+
+  const toggleFlagRound = useCallback(
+    (playerId: string, round: 'ronda1' | 'ronda2' | 'ronda3' | 'ronda4') => {
+      setFlagRounds((prev) => {
+        const curr = prev[playerId] ?? {
+          playerId,
+          ronda1: false,
+          ronda2: false,
+          ronda3: false,
+          ronda4: false,
+        };
+        const next = {
+          ...prev,
+          [playerId]: { ...curr, [round]: !curr[round] },
+        };
+        storageAdapter.set('flagRounds', next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const saveTeamFormation = useCallback(
+    (formation: Omit<TeamFormationHistory, 'id' | 'createdAt'>) => {
+      const created: TeamFormationHistory = {
+        ...formation,
+        id: uid('tf'),
+        createdAt: new Date().toISOString(),
+      };
+      setAllTeamFormations((prev) => {
+        const next = [created, ...prev];
+        storageAdapter.set('teamFormations', next);
+        return next;
+      });
+      if (session) {
+        logAudit(
+          formation.divisionId,
+          session.actorName,
+          session.role,
+          'FORMACION',
+          'Equipos',
+          created.id,
+          `${formation.equipos.length} equipos (${formation.modalidad})`
+        );
+      }
+      showToast('Formación de equipos guardada en el historial');
+    },
+    [session, logAudit, showToast]
+  );
+
   // Settings
   const updateSettings = useCallback(
     (patch: Partial<DivisionSettings>) => {
@@ -658,6 +794,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteFlag,
         addSocialEvent,
         deleteSocialEvent,
+        submitSocialRsvp,
+        toggleSocialPayment,
+        importSocialRsvps,
+        flagRounds,
+        toggleFlagRound,
+        teamFormations,
+        saveTeamFormation,
         updateSettings,
         toast,
         showToast,

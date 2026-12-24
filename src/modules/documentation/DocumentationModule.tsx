@@ -26,7 +26,7 @@ export const DocumentationModule: React.FC = () => {
     const body = [
       'Recordatorio - Aptos medicos URBA.',
       '',
-      'Les recordamos que es importante presentar el apto medico y la ficha URBA antes de la fecha limite indicada por el club.',
+      `Les recordamos que es importante presentar el apto medico y la ficha URBA antes de la fecha limite (${settings.docDeadline}).`,
       '',
       'Los jugadores que aun tienen documentacion pendiente son:',
       '',
@@ -95,33 +95,7 @@ export const DocumentationModule: React.FC = () => {
         </div>
       </div>
 
-      {/* Pending List (Clean: only Apellido, Nombre, missing doc) */}
-      {pendingPlayers.length > 0 && (
-        <div className="bg-white border border-amber-300 rounded overflow-hidden">
-          <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900">
-              Listado de pendientes ({pendingPlayers.length})
-            </h2>
-          </div>
-          <div className="divide-y divide-slate-200">
-            {pendingPlayers.map((p) => {
-              const missing: string[] = [];
-              if (p.aptoMedico === 'PENDIENTE') missing.push('Apto médico');
-              if (p.fichaUrba === 'PENDIENTE') missing.push('Ficha URBA');
-              return (
-                <div key={p.id} className="px-4 py-2 flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-900">
-                    {p.apellido}, {p.nombre}
-                  </span>
-                  <span className="text-amber-800 font-semibold">Falta: {missing.join(' y ')}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Full Division Table */}
+      {/* Full Division Table FIRST */}
       <div className="bg-white border border-slate-300 rounded overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold uppercase text-[11px]">
@@ -209,6 +183,32 @@ export const DocumentationModule: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      {/* Pending List BELOW */}
+      {pendingPlayers.length > 0 && (
+        <div className="bg-white border border-amber-300 rounded overflow-hidden">
+          <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900">
+              Listado de pendientes ({pendingPlayers.length})
+            </h2>
+          </div>
+          <div className="divide-y divide-slate-200">
+            {pendingPlayers.map((p) => {
+              const missing: string[] = [];
+              if (p.aptoMedico === 'PENDIENTE') missing.push('Apto médico');
+              if (p.fichaUrba === 'PENDIENTE') missing.push('Ficha URBA');
+              return (
+                <div key={p.id} className="px-4 py-2 flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-900">
+                    {p.apellido}, {p.nombre}
+                  </span>
+                  <span className="text-amber-800 font-semibold">Falta: {missing.join(' y ')}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

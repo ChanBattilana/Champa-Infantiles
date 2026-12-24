@@ -71,6 +71,8 @@ export interface Convocatoria {
   googleMapsUrl: string;
   infoAdicional: string;
   responses: Record<string, RsvpResponse>;
+  suspendida?: boolean;
+  esRecurrente?: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -115,6 +117,24 @@ export interface FlagRecord {
   createdAt: string;
 }
 
+export interface FlagRoundPlayer {
+  playerId: string;
+  ronda1: boolean;
+  ronda2: boolean;
+  ronda3: boolean;
+  ronda4: boolean;
+}
+
+export interface SocialRsvp {
+  id: string;
+  familia: string;
+  participa: boolean;
+  adultos: number;
+  menores: number;
+  pagado: boolean;
+  updatedAt: string;
+}
+
 export interface SocialEvent {
   id: string;
   divisionId: DivisionId;
@@ -123,6 +143,22 @@ export interface SocialEvent {
   lugar: string;
   descripcion: string;
   responsables: string;
+  rsvps?: Record<string, SocialRsvp>;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface TeamFormationTeam {
+  nombre: string;
+  playerIds: string[];
+}
+
+export interface TeamFormationHistory {
+  id: string;
+  divisionId: DivisionId;
+  fecha: string;
+  modalidad: 'BASE_2_POR_CAT' | 'CAT1_2_JUNTAS_CAT3_SEP';
+  equipos: TeamFormationTeam[];
   createdBy: string;
   createdAt: string;
 }
