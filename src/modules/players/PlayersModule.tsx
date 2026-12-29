@@ -44,6 +44,7 @@ export const PlayersModule: React.FC = () => {
   const [viewingPlayer, setViewingPlayer] = useState<Player | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [targetDivision, setTargetDivision] = useState<DivisionId>('M11');
   const [migrateOpen, setMigrateOpen] = useState(false);
   const [migrateSource, setMigrateSource] = useState<DivisionId>(session?.divisionId ?? 'M10');
@@ -188,6 +189,14 @@ export const PlayersModule: React.FC = () => {
                 className="h-9 px-3 bg-[#f4ad18] hover:bg-[#d9960b] text-[#08244b] text-xs font-bold rounded flex items-center gap-1.5 cursor-pointer"
               >
                 <ArrowRightLeft className="w-3.5 h-3.5" /> Migrar división
+              </button>
+              <button
+                type="button"
+                disabled={players.length === 0}
+                onClick={() => setConfirmDeleteAll(true)}
+                className="h-9 px-3 bg-red-50 border border-red-200 hover:bg-red-100 disabled:opacity-40 text-red-700 text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Borrar todos
               </button>
             </>
           )}
@@ -880,6 +889,39 @@ export const PlayersModule: React.FC = () => {
                 className="px-3 py-1.5 text-xs bg-red-600 text-white font-semibold rounded cursor-pointer"
               >
                 Borrar {selectedIds.length} jugadores
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmDeleteAll && isAdmin && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-300 rounded p-5 max-w-sm w-full space-y-3">
+            <h3 className="text-sm font-bold text-red-700">
+              Borrar todos los jugadores de {session?.divisionId}
+            </h3>
+            <p className="text-xs text-slate-600">
+              Se eliminarán permanentemente los <strong>{players.length}</strong> jugadores de la división <strong>{session?.divisionId}</strong> (incluyendo archivados). Esta acción no se puede deshacer.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteAll(false)}
+                className="px-3 py-1.5 text-xs border border-slate-300 rounded cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deletePlayersBulk(players.map((p) => p.id));
+                  setSelectedIds([]);
+                  setConfirmDeleteAll(false);
+                }}
+                className="px-3 py-1.5 text-xs bg-red-600 text-white font-semibold rounded cursor-pointer"
+              >
+                Borrar todos ({players.length})
               </button>
             </div>
           </div>
