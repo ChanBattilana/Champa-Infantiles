@@ -31,6 +31,7 @@ export const PlayersModule: React.FC = () => {
     promotePlayers,
     archivePlayer,
     deletePlayerPermanently,
+    deletePlayersBulk,
     showToast,
   } = useApp();
 
@@ -42,6 +43,7 @@ export const PlayersModule: React.FC = () => {
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
   const [viewingPlayer, setViewingPlayer] = useState<Player | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [targetDivision, setTargetDivision] = useState<DivisionId>('M11');
   const [migrateOpen, setMigrateOpen] = useState(false);
   const [migrateSource, setMigrateSource] = useState<DivisionId>(session?.divisionId ?? 'M10');
@@ -380,6 +382,13 @@ export const PlayersModule: React.FC = () => {
             </div>
             <button
               type="button"
+              onClick={() => setConfirmBulkDelete(true)}
+              className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3 h-3" /> Borrar ({selectedIds.length})
+            </button>
+            <button
+              type="button"
               onClick={() => setSelectedIds([])}
               className="px-2 py-1 text-slate-300 hover:text-white cursor-pointer"
             >
@@ -547,25 +556,23 @@ export const PlayersModule: React.FC = () => {
                                 <Archive className="w-3.5 h-3.5" />
                               </button>
                             ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  title="Reactivar"
-                                  onClick={() => updatePlayer(p.id, { activo: true }, 'Reactivado')}
-                                  className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Eliminar definitivamente"
-                                  onClick={() => setConfirmDeleteId(p.id)}
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </>
+                              <button
+                                type="button"
+                                title="Reactivar"
+                                onClick={() => updatePlayer(p.id, { activo: true }, 'Reactivado')}
+                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              </button>
                             )}
+                            <button
+                              type="button"
+                              title="Borrar jugador"
+                              onClick={() => setConfirmDeleteId(p.id)}
+                              className="px-2 py-1 text-[11px] font-semibold bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 rounded flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" /> Borrar
+                            </button>
                           </>
                         )}
                       </div>
@@ -843,6 +850,37 @@ export const PlayersModule: React.FC = () => {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmBulkDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-300 rounded p-5 max-w-sm w-full space-y-3">
+            <h3 className="text-sm font-bold text-red-700">Confirmar borrado masivo</h3>
+            <p className="text-xs text-slate-600">
+              Se eliminarán permanentemente <strong>{selectedIds.length}</strong> jugadores seleccionados. Esta acción no se puede deshacer.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmBulkDelete(false)}
+                className="px-3 py-1.5 text-xs border border-slate-300 rounded cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deletePlayersBulk(selectedIds);
+                  setSelectedIds([]);
+                  setConfirmBulkDelete(false);
+                }}
+                className="px-3 py-1.5 text-xs bg-red-600 text-white font-semibold rounded cursor-pointer"
+              >
+                Borrar {selectedIds.length} jugadores
+              </button>
             </div>
           </div>
         </div>

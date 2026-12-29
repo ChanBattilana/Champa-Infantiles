@@ -63,6 +63,7 @@ interface AppContextValue {
   promotePlayers: (ids: string[], targetDivision: DivisionId, sourceDivision?: DivisionId) => void;
   archivePlayer: (id: string) => void;
   deletePlayerPermanently: (id: string) => void;
+  deletePlayersBulk: (ids: string[]) => void;
 
   coaches: CoachUser[];
   addCoach: (coach: Omit<CoachUser, 'id' | 'createdAt'>) => void;
@@ -523,6 +524,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [allPlayers, session, logAudit, showToast]
   );
 
+  const deletePlayersBulk = useCallback(
+    (ids: string[]) => {
+      const idSet = new Set(ids);
+      setAllPlayers((prev) => {
+        const next = prev.filter((p) => !idSet.has(p.id));
+        storageAdapter.set('players', next);
+        return next;
+      });
+      if (session) {
+        logAudit(
+          currentDivision,
+          session.actorName,
+          session.role,
+          'BORRADO_MASIVO',
+          'Jugador',
+          `${ids.length} registros`,
+          `Eliminados definitivamente ${ids.length} jugadores`
+        );
+      }
+      showToast(`${ids.length} jugadores eliminados definitivamente`);
+    },
+    [session, currentDivision, logAudit, showToast]
+  );
+
   // Convocatorias
   const addConvocatoria = useCallback(
     (data: Omit<Convocatoria, 'id' | 'createdAt' | 'updatedAt' | 'responses'>) => {
@@ -905,6 +930,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         promotePlayers,
         archivePlayer,
         deletePlayerPermanently,
+        deletePlayersBulk,
         coaches,
         addCoach,
         updateCoach,
