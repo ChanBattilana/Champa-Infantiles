@@ -60,7 +60,7 @@ interface AppContextValue {
   importPlayers: (newPlayers: Omit<Player, 'id' | 'createdAt' | 'updatedAt'>[]) => number;
   updatePlayer: (id: string, patch: Partial<Player>, auditSummary?: string) => void;
   bulkUpdatePlayers: (ids: string[], patch: Partial<Player>, auditSummary: string) => void;
-  promotePlayers: (ids: string[], targetDivision: DivisionId) => void;
+  promotePlayers: (ids: string[], targetDivision: DivisionId, sourceDivision?: DivisionId) => void;
   archivePlayer: (id: string) => void;
   deletePlayerPermanently: (id: string) => void;
 
@@ -424,7 +424,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const promotePlayers = useCallback(
-    (ids: string[], targetDivision: DivisionId) => {
+    (ids: string[], targetDivision: DivisionId, sourceDivision?: DivisionId) => {
+      const origin = sourceDivision ?? currentDivision;
       const idSet = new Set(ids);
       setAllPlayers((prev) => {
         const next = prev.map((p) =>
@@ -437,16 +438,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       if (session) {
         logAudit(
-          currentDivision,
+          origin,
           session.actorName,
           session.role,
           'MIGRACION_DIVISION',
           'Jugador',
           `${ids.length} registros`,
-          `Promovidos ${ids.length} jugadores de ${currentDivision} a ${targetDivision}`
+          `Promovidos ${ids.length} jugadores de ${origin} a ${targetDivision}`
         );
       }
-      showToast(`${ids.length} jugadores movidos a ${targetDivision}`);
+      showToast(`${ids.length} jugadores movidos de ${origin} a ${targetDivision}`);
     },
     [session, currentDivision, logAudit, showToast]
   );

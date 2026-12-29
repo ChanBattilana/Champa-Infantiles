@@ -13,6 +13,7 @@ import {
   Phone,
   Copy,
   FileText,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DIVISIONS, type DivisionId, type EquipoCategoria, type Player, type Sede } from '../../types/domain';
@@ -23,6 +24,7 @@ export const PlayersModule: React.FC = () => {
     session,
     isAdmin,
     players,
+    allPlayers,
     addPlayer,
     updatePlayer,
     bulkUpdatePlayers,
@@ -41,6 +43,25 @@ export const PlayersModule: React.FC = () => {
   const [viewingPlayer, setViewingPlayer] = useState<Player | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [targetDivision, setTargetDivision] = useState<DivisionId>('M11');
+  const [migrateOpen, setMigrateOpen] = useState(false);
+  const [migrateSource, setMigrateSource] = useState<DivisionId>(session?.divisionId ?? 'M10');
+  const [migrateTarget, setMigrateTarget] = useState<DivisionId>('M11');
+  const [migrateIds, setMigrateIds] = useState<string[]>([]);
+
+  const openMigrateModal = () => {
+    const origin = session?.divisionId ?? 'M10';
+    const nextIdx = Math.min(DIVISIONS.length - 1, DIVISIONS.indexOf(origin) + 1);
+    const dest = DIVISIONS[nextIdx] === origin ? 'M11' : DIVISIONS[nextIdx];
+    setMigrateSource(origin);
+    setMigrateTarget(dest);
+    const originPlayers = allPlayers.filter((p) => p.divisionId === origin && p.activo);
+    setMigrateIds(originPlayers.map((p) => p.id));
+    setMigrateOpen(true);
+  };
+
+  const migrateCandidates = allPlayers
+    .filter((p) => p.divisionId === migrateSource && p.activo)
+    .sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre));
 
   // Quick inline add state
   const [quickOpen, setQuickOpen] = useState(false);
@@ -158,6 +179,13 @@ export const PlayersModule: React.FC = () => {
                 className="h-9 px-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" /> Importar Excel/CSV
+              </button>
+              <button
+                type="button"
+                onClick={openMigrateModal}
+                className="h-9 px-3 bg-[#f4ad18] hover:bg-[#d9960b] text-[#08244b] text-xs font-bold rounded flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" /> Migrar división
               </button>
             </>
           )}
@@ -815,6 +843,152 @@ export const PlayersModule: React.FC = () => {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {migrateOpen && isAdmin && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3"
+          onClick={() => setMigrateOpen(false)}
+        >
+          <div
+            className="bg-white border border-slate-300 rounded-md w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-[#08244b] text-white flex items-center justify-between border-b-2 border-[#f4ad18]">
+              <h2 className="text-sm font-bold">Migrar / Promover división</h2>
+              <button
+                type="button"
+                onClick={() => setMigrateOpen(false)}
+                className="p-1 hover:bg-[#0f366e] rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-4 overflow-y-auto flex-1 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">División origen</label>
+                  <select
+                    value={migrateSource}
+                    onChange={(e) => {
+                      const nextSrc = e.target.value as DivisionId;
+                      setMigrateSource(nextSrc);
+                      setMigrateIds(
+                        allPlayers.filter((p) => p.divisionId === nextSrc && p.activo).map((p) => p.id)
+                      );
+                    }}
+                    className="w-full h-9 px-2.5 border border-slate-300 rounded bg-white font-semibold"
+                  >
+                    {DIVISIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">División destino</label>
+                  <select
+                    value={migrateTarget}
+                    onChange={(e) => setMigrateTarget(e.target.value as DivisionId)}
+                    className="w-full h-9 px-2.5 border border-slate-300 rounded bg-white font-semibold"
+                  >
+                    {DIVISIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <p className="text-slate-600">
+                Se conservan ficha completa, tutores, teléfono del responsable, datos médicos, documentación e historial.
+              </p>
+
+              <div className="border border-slate-200 rounded overflow-hidden">
+                <div className="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                  <label className="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={
+                        migrateCandidates.length > 0 && migrateIds.length === migrateCandidates.length
+                      }
+                      onChange={() => {
+                        if (migrateIds.length === migrateCandidates.length) {
+                          setMigrateIds([]);
+                        } else {
+                          setMigrateIds(migrateCandidates.map((p) => p.id));
+                        }
+                      }}
+                    />
+                    Seleccionar todos ({migrateCandidates.length})
+                  </label>
+                  <span className="tabular-nums font-semibold text-[#08244b]">
+                    {migrateIds.length} seleccionados
+                  </span>
+                </div>
+                <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                  {migrateCandidates.length === 0 ? (
+                    <p className="p-4 text-center text-slate-500">
+                      No hay jugadores activos en {migrateSource}.
+                    </p>
+                  ) : (
+                    migrateCandidates.map((p) => (
+                      <label
+                        key={p.id}
+                        className="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={migrateIds.includes(p.id)}
+                            onChange={() =>
+                              setMigrateIds((prev) =>
+                                prev.includes(p.id)
+                                  ? prev.filter((x) => x !== p.id)
+                                  : [...prev, p.id]
+                              )
+                            }
+                          />
+                          <span className="font-semibold text-slate-900">
+                            {p.apellido}, {p.nombre}
+                          </span>
+                          <span className="text-[11px] text-slate-500">{p.sede}</span>
+                        </div>
+                        <span className="tabular-nums text-[11px] text-slate-600">
+                          {p.tutorTelefono || 'Sin tel.'}
+                        </span>
+                      </label>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setMigrateOpen(false)}
+                className="px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={migrateIds.length === 0 || migrateSource === migrateTarget}
+                onClick={() => {
+                  promotePlayers(migrateIds, migrateTarget, migrateSource);
+                  setMigrateOpen(false);
+                }}
+                className="px-4 py-1.5 bg-[#08244b] disabled:opacity-40 text-white text-xs font-semibold rounded cursor-pointer"
+              >
+                Migrar {migrateIds.length} jugadores a {migrateTarget}
+              </button>
             </div>
           </div>
         </div>
