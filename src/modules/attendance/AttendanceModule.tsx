@@ -5,7 +5,7 @@ import { useApp } from '../../context/AppContext';
 import type { ActivityType, AttendanceStatus, MatchVenue, Sede } from '../../types/domain';
 
 export const AttendanceModule: React.FC = () => {
-  const { session, players, attendanceSessions, saveAttendanceSession } = useApp();
+  const { session, isAdmin, players, attendanceSessions, saveAttendanceSession } = useApp();
 
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
   const [tipoActividad, setTipoActividad] = useState<ActivityType>('ENTRENAMIENTO');
@@ -265,13 +265,15 @@ export const AttendanceModule: React.FC = () => {
                   <span className="tabular-nums font-semibold text-slate-700">
                     {pCount}/{total} presentes
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => loadSessionForEdit(s.id)}
-                    className="px-2.5 py-1 border border-slate-300 rounded hover:bg-slate-100 font-semibold cursor-pointer"
-                  >
-                    Corregir
-                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => loadSessionForEdit(s.id)}
+                      className="px-2.5 py-1 border border-slate-300 rounded hover:bg-slate-100 font-semibold cursor-pointer"
+                    >
+                      Corregir
+                    </button>
+                  )}
                 </div>
               </div>
             );

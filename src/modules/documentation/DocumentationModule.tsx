@@ -26,7 +26,8 @@ export const DocumentationModule: React.FC = () => {
     const body = [
       'Recordatorio - Aptos medicos URBA.',
       '',
-      `Les recordamos que es importante presentar el apto medico y la ficha URBA antes de la fecha limite (${settings.docDeadline}).`,
+      'Les recordamos que de no entregarse la documentación completa los chicos no podrán jugar.',
+      `Fecha limite de presentacion: ${settings.docDeadline}.`,
       '',
       'Los jugadores que aun tienen documentacion pendiente son:',
       '',

@@ -8,26 +8,39 @@ interface FamilySocialRsvpPageProps {
 }
 
 export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ socialId }) => {
-  const { socialEvents, submitSocialRsvp } = useApp();
+  const { socialEvents, allPlayers, submitSocialRsvp, remoteReady } = useApp();
   const ev = socialEvents.find((e) => e.id === socialId) ?? null;
 
-  const [familia, setFamilia] = useState('');
+  const divisionPlayers = ev
+    ? allPlayers
+        .filter((p) => p.divisionId === ev.divisionId && p.activo)
+        .sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre))
+    : [];
+
+  const [playerId, setPlayerId] = useState('');
   const [participa, setParticipa] = useState(true);
   const [adultos, setAdultos] = useState(2);
   const [menores, setMenores] = useState(1);
-  const [done, setDone] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [doneName, setDoneName] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ev || !familia.trim()) return;
-    submitSocialRsvp(ev.id, {
-      familia: familia.trim(),
+    if (!ev || !playerId || saving) return;
+    const p = divisionPlayers.find((x) => x.id === playerId);
+    if (!p) return;
+    const familiaLabel = `${p.apellido}, ${p.nombre}`;
+    setSaving(true);
+    await submitSocialRsvp(ev.id, {
+      id: p.id,
+      familia: familiaLabel,
       participa,
       adultos: participa ? adultos : 0,
       menores: participa ? menores : 0,
       pagado: false,
     });
-    setDone(true);
+    setSaving(false);
+    setDoneName(familiaLabel);
   };
 
   return (
@@ -43,16 +56,19 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
           </div>
         </div>
 
-        {!ev ? (
+        {!remoteReady && !ev ? (
+          <div className="p-6 text-center text-xs text-slate-600">Cargando evento...</div>
+        ) : !ev ? (
           <div className="p-6 text-center text-xs text-slate-600">
             Evento social no encontrado.
           </div>
-        ) : done ? (
+        ) : doneName ? (
           <div className="p-6 text-center space-y-2">
             <CheckCircle2 className="w-8 h-8 text-emerald-700 mx-auto" />
             <p className="text-sm font-bold text-emerald-900">Confirmación registrada</p>
             <p className="text-xs text-slate-600">
-              {familia}: {participa ? `Participa (${adultos} adultos, ${menores} menores)` : 'No participa'}
+              <strong>{doneName}</strong>:{' '}
+              {participa ? `Participa (${adultos} adultos, ${menores} menores)` : 'No participa'}
             </p>
           </div>
         ) : (
@@ -68,15 +84,22 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Jugador / Familia *</label>
-              <input
-                type="text"
+              <label className="block font-bold text-slate-700 mb-1">
+                Jugador (Apellido, Nombre) *
+              </label>
+              <select
                 required
-                value={familia}
-                onChange={(e) => setFamilia(e.target.value)}
-                placeholder="Ej: Familia Gómez (Mateo)"
-                className="w-full h-10 px-2.5 border border-slate-300 rounded text-sm"
-              />
+                value={playerId}
+                onChange={(e) => setPlayerId(e.target.value)}
+                className="w-full h-10 px-2.5 bg-white border border-slate-300 rounded text-sm"
+              >
+                <option value="">Seleccionar jugador...</option>
+                {divisionPlayers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.apellido}, {p.nombre}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -84,7 +107,9 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
                 type="button"
                 onClick={() => setParticipa(true)}
                 className={`h-10 rounded border font-bold cursor-pointer ${
-                  participa ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-700 border-slate-300'
+                  participa
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-white text-slate-700 border-slate-300'
                 }`}
               >
                 Participa
@@ -93,7 +118,9 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
                 type="button"
                 onClick={() => setParticipa(false)}
                 className={`h-10 rounded border font-bold cursor-pointer ${
-                  !participa ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-700 border-slate-300'
+                  !participa
+                    ? 'bg-slate-800 text-white border-slate-800'
+                    : 'bg-white text-slate-700 border-slate-300'
                 }`}
               >
                 No participa
@@ -127,9 +154,10 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
 
             <button
               type="submit"
-              className="w-full h-11 bg-[#f4ad18] hover:bg-[#d9960b] text-[#08244b] font-bold text-sm rounded cursor-pointer"
+              disabled={!playerId || saving}
+              className="w-full h-11 bg-[#f4ad18] hover:bg-[#d9960b] disabled:opacity-40 text-[#08244b] font-bold text-sm rounded cursor-pointer"
             >
-              Confirmar
+              {saving ? 'Guardando...' : 'Confirmar'}
             </button>
           </form>
         )}

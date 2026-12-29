@@ -3,6 +3,8 @@ export interface StorageAdapter {
   set<T>(key: string, value: T): void;
   remove(key: string): void;
   getRemote<T>(key: string): Promise<T | null>;
+  setRemote<T>(key: string, value: T): Promise<boolean>;
+  patchRemote(payload: Record<string, unknown>): Promise<boolean>;
 }
 
 const LOCAL_ONLY_KEYS = new Set(['session']);
@@ -32,11 +34,7 @@ class HybridStorageAdapter implements StorageAdapter {
     }
 
     if (!LOCAL_ONLY_KEYS.has(key)) {
-      fetch('/api/store', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ key, value }),
-      }).catch((err) => console.error('Remote sync write error:', err));
+      this.setRemote(key, value);
     }
   }
 
@@ -50,7 +48,9 @@ class HybridStorageAdapter implements StorageAdapter {
 
   async getRemote<T>(key: string): Promise<T | null> {
     try {
-      const res = await fetch(`/api/store?key=${encodeURIComponent(key)}`);
+      const res = await fetch(`/api/store?key=${encodeURIComponent(key)}`, {
+        cache: 'no-store',
+      });
       if (!res.ok) return null;
       const data = (await res.json()) as { value: T | null };
       if (data.value !== null && data.value !== undefined) {
@@ -60,6 +60,34 @@ class HybridStorageAdapter implements StorageAdapter {
       return null;
     } catch {
       return null;
+    }
+  }
+
+  async setRemote<T>(key: string, value: T): Promise<boolean> {
+    try {
+      const res = await fetch('/api/store', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ key, value }),
+      });
+      return res.ok;
+    } catch (err) {
+      console.error('Remote sync write error:', err);
+      return false;
+    }
+  }
+
+  async patchRemote(payload: Record<string, unknown>): Promise<boolean> {
+    try {
+      const res = await fetch('/api/store', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return res.ok;
+    } catch (err) {
+      console.error('Remote patch error:', err);
+      return false;
     }
   }
 }

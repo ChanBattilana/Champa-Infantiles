@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { AlertTriangle, Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const StatsModule: React.FC = () => {
@@ -109,15 +110,40 @@ export const StatsModule: React.FC = () => {
       }));
   }, [attendanceSessions]);
 
+  const handleExport = () => {
+    const rows = playerRows.map((r) => ({
+      Division: session?.divisionId ?? '',
+      Nombre_y_Apellido: `${r.player.apellido}, ${r.player.nombre}`,
+      Sede: r.player.sede,
+      Porcentaje_Asistencia: `${r.pct}%`,
+      Entrenamientos: `${r.trainPresent}/${r.trainTotal}`,
+      Partidos: `${r.matchPresent}/${r.matchTotal}`,
+      Faltas_Mes_Actual: r.monthAbsences,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Estadisticas');
+    XLSX.writeFile(wb, `Champa_${session?.divisionId}_Estadisticas.xlsx`);
+  };
+
   return (
     <div className="space-y-5">
-      <div className="border-b border-slate-200 pb-4">
-        <h1 className="text-xl font-bold text-[#08244b] tracking-tight">
-          Estadísticas — {session?.divisionId}
-        </h1>
-        <p className="text-xs text-slate-500">
-          Asistencia real discriminada por sede, entrenamientos y partidos
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <h1 className="text-xl font-bold text-[#08244b] tracking-tight">
+            Estadísticas — {session?.divisionId}
+          </h1>
+          <p className="text-xs text-slate-500">
+            Asistencia real discriminada por sede, entrenamientos y partidos
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExport}
+          className="h-9 px-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer self-start"
+        >
+          <Download className="w-3.5 h-3.5" /> Exportar Excel
+        </button>
       </div>
 
       {/* 4 KPIs */}

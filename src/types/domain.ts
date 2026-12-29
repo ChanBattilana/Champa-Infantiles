@@ -157,9 +157,18 @@ export interface TeamFormationHistory {
   id: string;
   divisionId: DivisionId;
   fecha: string;
-  modalidad: 'BASE_2_POR_CAT' | 'CAT1_2_JUNTAS_CAT3_SEP';
+  modalidad: 'BASE_3_POR_CAT' | 'CAT1_2_JUNTAS_CAT3_SEP';
   equipos: TeamFormationTeam[];
   createdBy: string;
+  createdAt: string;
+}
+
+export interface CoachUser {
+  id: string;
+  nombre: string;
+  divisionId: DivisionId;
+  activo: boolean;
+  canMarkSocialPayment?: boolean;
   createdAt: string;
 }
 

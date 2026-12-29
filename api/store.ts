@@ -43,12 +43,81 @@ export default async function handler(req: Request): Promise<Response> {
     }
     return new Response(JSON.stringify({ value: parsed }), {
       status: 200,
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'cache-control': 'no-store, max-age=0',
+      },
     });
   }
 
   if (req.method === 'POST') {
-    const body = (await req.json()) as { key?: string; value?: unknown };
+    const body = (await req.json()) as {
+      key?: string;
+      value?: unknown;
+      action?: 'merge_rsvp' | 'merge_social_rsvp';
+      targetId?: string;
+      itemId?: string;
+      item?: unknown;
+    };
+
+    if (body?.action === 'merge_rsvp' && body.targetId && body.itemId) {
+      const getRes = await fetch(`${url}/get/${encodeURIComponent(PREFIX + 'convocatorias')}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const getData = await getRes.json();
+      let list: Array<{ id: string; responses: Record<string, unknown>; updatedAt?: string }> = [];
+      if (getData?.result) {
+        let parsed = JSON.parse(getData.result);
+        if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+      const next = list.map((c) =>
+        c.id === body.targetId
+          ? {
+              ...c,
+              updatedAt: new Date().toISOString(),
+              responses: { ...(c.responses ?? {}), [body.itemId!]: body.item },
+            }
+          : c
+      );
+      await fetch(`${url}/set/${encodeURIComponent(PREFIX + 'convocatorias')}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+
+    if (body?.action === 'merge_social_rsvp' && body.targetId && body.itemId) {
+      const getRes = await fetch(`${url}/get/${encodeURIComponent(PREFIX + 'socialEvents')}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const getData = await getRes.json();
+      let list: Array<{ id: string; rsvps?: Record<string, unknown> }> = [];
+      if (getData?.result) {
+        let parsed = JSON.parse(getData.result);
+        if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+      const next = list.map((ev) =>
+        ev.id === body.targetId
+          ? { ...ev, rsvps: { ...(ev.rsvps ?? {}), [body.itemId!]: body.item } }
+          : ev
+      );
+      await fetch(`${url}/set/${encodeURIComponent(PREFIX + 'socialEvents')}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+
     if (!body?.key) {
       return new Response(JSON.stringify({ error: 'Missing key' }), {
         status: 400,

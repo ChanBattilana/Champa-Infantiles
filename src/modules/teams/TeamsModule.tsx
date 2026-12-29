@@ -30,8 +30,9 @@ export const TeamsModule: React.FC = () => {
   }, [activePlayers, latestConv]);
 
   const [teamCount, setTeamCount] = useState(2);
-  const [modalidad, setModalidad] = useState<'BASE_2_POR_CAT' | 'CAT1_2_JUNTAS_CAT3_SEP'>(
-    'BASE_2_POR_CAT'
+  const [maxPerTeam, setMaxPerTeam] = useState(12);
+  const [modalidad, setModalidad] = useState<'BASE_3_POR_CAT' | 'CAT1_2_JUNTAS_CAT3_SEP'>(
+    'BASE_3_POR_CAT'
   );
   const [generatedTeams, setGeneratedTeams] = useState<TeamFormationTeam[]>([]);
   const [lateAddPlayerId, setLateAddPlayerId] = useState('');
@@ -42,16 +43,19 @@ export const TeamsModule: React.FC = () => {
       playerIds: [],
     }));
 
-    if (modalidad === 'BASE_2_POR_CAT') {
+    if (modalidad === 'BASE_3_POR_CAT') {
       const byCat: Record<EquipoCategoria, typeof confirmedPlayers> = {
         1: confirmedPlayers.filter((p) => p.equipoCategoria === 1),
         2: confirmedPlayers.filter((p) => p.equipoCategoria === 2),
         3: confirmedPlayers.filter((p) => p.equipoCategoria === 3),
       };
-      // Distribute 2 per category first, then remaining round-robin
+      // 3 or more per category as base, then remaining up to maxPerTeam
       ([1, 2, 3] as EquipoCategoria[]).forEach((cat) => {
         byCat[cat].forEach((p, idx) => {
-          teams[idx % teamCount].playerIds.push(p.id);
+          const targetIdx = idx % teamCount;
+          if (teams[targetIdx].playerIds.length < maxPerTeam) {
+            teams[targetIdx].playerIds.push(p.id);
+          }
         });
       });
     } else {
@@ -61,15 +65,20 @@ export const TeamsModule: React.FC = () => {
       );
       const cat3 = confirmedPlayers.filter((p) => p.equipoCategoria === 3);
       if (teamCount === 1) {
-        teams[0].playerIds = confirmedPlayers.map((p) => p.id);
+        teams[0].playerIds = confirmedPlayers.slice(0, maxPerTeam).map((p) => p.id);
       } else {
         const mainCount = Math.max(1, teamCount - 1);
         cat12.forEach((p, idx) => {
-          teams[idx % mainCount].playerIds.push(p.id);
+          const targetIdx = idx % mainCount;
+          if (teams[targetIdx].playerIds.length < maxPerTeam) {
+            teams[targetIdx].playerIds.push(p.id);
+          }
         });
         teams[teamCount - 1].nombre = `Equipo ${teamCount} (Cat. 3 Formativa)`;
         cat3.forEach((p) => {
-          teams[teamCount - 1].playerIds.push(p.id);
+          if (teams[teamCount - 1].playerIds.length < maxPerTeam) {
+            teams[teamCount - 1].playerIds.push(p.id);
+          }
         });
       }
     }
@@ -152,7 +161,7 @@ export const TeamsModule: React.FC = () => {
               onChange={(e) => setModalidad(e.target.value as typeof modalidad)}
               className="h-9 px-2.5 border border-slate-300 rounded bg-white font-semibold"
             >
-              <option value="BASE_2_POR_CAT">Base 2 jugadores por categoría</option>
+              <option value="BASE_3_POR_CAT">3+ jugadores por categoría (mín. 9)</option>
               <option value="CAT1_2_JUNTAS_CAT3_SEP">Cat. 1 + Cat. 2 juntas / Cat. 3 separada</option>
             </select>
           </div>
@@ -168,6 +177,22 @@ export const TeamsModule: React.FC = () => {
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
                 <option key={n} value={n}>
                   {n} {n === 1 ? 'equipo' : 'equipos'}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block font-bold uppercase text-[10px] text-slate-500 mb-1">
+              Máx. jugadores/equipo (hasta 15)
+            </label>
+            <select
+              value={maxPerTeam}
+              onChange={(e) => setMaxPerTeam(Number(e.target.value))}
+              className="h-9 px-2.5 border border-slate-300 rounded bg-white font-semibold"
+            >
+              {[9, 10, 11, 12, 13, 14, 15].map((n) => (
+                <option key={n} value={n}>
+                  {n} jugadores
                 </option>
               ))}
             </select>

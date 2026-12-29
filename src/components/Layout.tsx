@@ -14,6 +14,8 @@ import {
   Menu,
   X,
   RotateCcw,
+  UserCog,
+  Trash2,
 } from 'lucide-react';
 import { ChampaShield } from './ChampaShield';
 import { useApp } from '../context/AppContext';
@@ -38,11 +40,26 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
 ];
 
 export const Layout: React.FC<LayoutProps> = ({ activeModule, onSelectModule, children }) => {
-  const { session, logout, setDivision, isAdmin, auditLog, toast, dismissToast } = useApp();
+  const {
+    session,
+    logout,
+    setDivision,
+    isAdmin,
+    auditLog,
+    coaches,
+    addCoach,
+    updateCoach,
+    deleteCoach,
+    toast,
+    dismissToast,
+  } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
+  const [coachesOpen, setCoachesOpen] = useState(false);
+  const [newCoachName, setNewCoachName] = useState('');
 
-  const primaryMobile = NAV_ITEMS.slice(0, 4);
+  const visibleNavItems = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter((n) => n.id !== 'equipos');
+  const primaryMobile = visibleNavItems.slice(0, 4);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
@@ -78,6 +95,18 @@ export const Layout: React.FC<LayoutProps> = ({ activeModule, onSelectModule, ch
               ))}
             </select>
 
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setCoachesOpen(true)}
+                title="Gestión de entrenadores"
+                className="h-8 px-2.5 rounded border border-slate-500/50 hover:bg-[#0f366e] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              >
+                <UserCog className="w-3.5 h-3.5 text-[#f4ad18]" />
+                <span className="hidden sm:inline">Entrenadores</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setAuditOpen(true)}
@@ -104,7 +133,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeModule, onSelectModule, ch
       <div className="flex-1 max-w-7xl w-full mx-auto flex">
         {/* Desktop Sidebar Rail */}
         <aside className="hidden lg:flex flex-col w-56 shrink-0 border-r border-slate-200 bg-white py-4 px-2.5 gap-1">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activeModule === item.id;
             return (
@@ -170,7 +199,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeModule, onSelectModule, ch
             className="absolute bottom-16 inset-x-0 bg-white border-t border-slate-300 p-3 grid grid-cols-2 gap-2"
             onClick={(e) => e.stopPropagation()}
           >
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const active = activeModule === item.id;
               return (
@@ -234,6 +263,85 @@ export const Layout: React.FC<LayoutProps> = ({ activeModule, onSelectModule, ch
                     <p className="text-[11px] text-slate-500">
                       Actor: {entry.actor} ({entry.rol})
                     </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Coaches Management Drawer (Admin) */}
+      {coachesOpen && isAdmin && (
+        <div className="fixed inset-0 z-40 bg-slate-900/40 flex justify-end" onClick={() => setCoachesOpen(false)}>
+          <div
+            className="w-full max-w-md bg-white h-full border-l border-slate-300 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-[#08244b] text-white flex items-center justify-between border-b-2 border-[#f4ad18]">
+              <div>
+                <h2 className="text-sm font-bold">Entrenadores — {session?.divisionId}</h2>
+                <p className="text-[11px] text-slate-300">Altas, bajas y permiso de cobro en Eventos Sociales</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCoachesOpen(false)}
+                className="p-1 hover:bg-[#0f366e] rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!session || !newCoachName.trim()) return;
+                addCoach({
+                  nombre: newCoachName.trim(),
+                  divisionId: session.divisionId,
+                  activo: true,
+                  canMarkSocialPayment: false,
+                });
+                setNewCoachName('');
+              }}
+              className="p-3 bg-slate-50 border-b border-slate-200 flex gap-2 text-xs"
+            >
+              <input
+                type="text"
+                placeholder="Nombre del entrenador..."
+                value={newCoachName}
+                onChange={(e) => setNewCoachName(e.target.value)}
+                className="flex-1 h-9 px-2.5 bg-white border border-slate-300 rounded"
+              />
+              <button type="submit" className="px-3 h-9 bg-[#08244b] text-white font-semibold rounded cursor-pointer">
+                Agregar
+              </button>
+            </form>
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-200">
+              {coaches.length === 0 ? (
+                <p className="p-6 text-xs text-slate-500 text-center">Sin entrenadores registrados.</p>
+              ) : (
+                coaches.map((c) => (
+                  <div key={c.id} className="p-3 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p className="font-bold text-slate-900">{c.nombre}</p>
+                      <label className="flex items-center gap-1.5 text-[11px] text-slate-600 mt-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(c.canMarkSocialPayment)}
+                          onChange={(e) =>
+                            updateCoach(c.id, { canMarkSocialPayment: e.target.checked })
+                          }
+                        />
+                        Puede marcar Pago/No pago en Eventos Sociales
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteCoach(c.id)}
+                      className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 ))
               )}

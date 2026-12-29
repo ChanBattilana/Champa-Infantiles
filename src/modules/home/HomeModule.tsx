@@ -197,12 +197,16 @@ export const HomeModule: React.FC<HomeModuleProps> = ({ onNavigate }) => {
                     <p className="text-xs text-slate-600">
                       {c.lugarSede} · {c.puntoEncuentro}
                     </p>
-                    <div className="flex items-center gap-3 text-xs tabular-nums pt-1">
-                      <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums pt-1">
+                      <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" /> {yesCount} asisten
                       </span>
-                      <span className="text-slate-500">{noCount} no asisten</span>
-                      <span className="text-amber-700 font-semibold">{pendingCount} pendientes</span>
+                      <span className="px-2 py-0.5 rounded bg-red-50 text-red-800 border border-red-200 font-semibold">
+                        {noCount} no asisten
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                        {pendingCount} pendientes
+                      </span>
                     </div>
                   </div>
                 );

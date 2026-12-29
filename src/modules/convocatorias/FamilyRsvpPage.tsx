@@ -18,7 +18,7 @@ function getThursdayCutoff(fechaHoraIso: string): Date {
 }
 
 export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
-  const { submitRsvp, convocatorias, allPlayers } = useApp();
+  const { submitRsvp, convocatorias, allPlayers, remoteReady } = useApp();
 
   const conv = convocatorias.find((c) => c.id === convId) ?? null;
   const divisionPlayers = conv
@@ -33,12 +33,16 @@ export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
 
   const isClosed = conv ? new Date() > getThursdayCutoff(conv.fechaHora) : false;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!conv || !playerId || isClosed) return;
+    if (!conv || !playerId || isClosed || saving) return;
     const p = divisionPlayers.find((x) => x.id === playerId);
     if (!p) return;
-    submitRsvp(conv.id, p.id, estado, `Familia (${p.apellido}, ${p.nombre})`, false);
+    setSaving(true);
+    await submitRsvp(conv.id, p.id, estado, `Familia (${p.apellido}, ${p.nombre})`, false);
+    setSaving(false);
     setConfirmedPlayer({ name: `${p.apellido}, ${p.nombre}`, estado });
   };
 
@@ -55,7 +59,11 @@ export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
           </div>
         </div>
 
-        {!conv ? (
+        {!remoteReady && !conv ? (
+          <div className="p-6 text-center text-xs text-slate-600">
+            Cargando convocatoria...
+          </div>
+        ) : !conv ? (
           <div className="p-6 text-center space-y-2 text-xs text-slate-600">
             <p className="font-bold text-slate-800 text-sm">Convocatoria no encontrada</p>
             <p>

@@ -3,6 +3,7 @@ import type {
   AttendanceSession,
   AuditLogEntry,
   AuthSession,
+  CoachUser,
   Convocatoria,
   DivisionId,
   DivisionSettings,
@@ -38,6 +39,8 @@ interface AppContextValue {
   logout: () => void;
   setDivision: (divisionId: DivisionId) => void;
   isAdmin: boolean;
+  remoteReady: boolean;
+  canMarkSocialPayment: boolean;
 
   // Scoped to current division
   players: Player[];
@@ -55,13 +58,19 @@ interface AppContextValue {
   importPlayers: (newPlayers: Omit<Player, 'id' | 'createdAt' | 'updatedAt'>[]) => number;
   updatePlayer: (id: string, patch: Partial<Player>, auditSummary?: string) => void;
   bulkUpdatePlayers: (ids: string[], patch: Partial<Player>, auditSummary: string) => void;
+  promotePlayers: (ids: string[], targetDivision: DivisionId) => void;
   archivePlayer: (id: string) => void;
   deletePlayerPermanently: (id: string) => void;
+
+  coaches: CoachUser[];
+  addCoach: (coach: Omit<CoachUser, 'id' | 'createdAt'>) => void;
+  updateCoach: (id: string, patch: Partial<CoachUser>) => void;
+  deleteCoach: (id: string) => void;
 
   addConvocatoria: (conv: Omit<Convocatoria, 'id' | 'createdAt' | 'updatedAt' | 'responses'>) => Convocatoria;
   updateConvocatoria: (id: string, patch: Partial<Convocatoria>) => void;
   deleteConvocatoria: (id: string) => void;
-  submitRsvp: (convId: string, playerId: string, estado: 'ASISTE' | 'NO_ASISTE', respondedBy: string, isLateAddition?: boolean) => void;
+  submitRsvp: (convId: string, playerId: string, estado: 'ASISTE' | 'NO_ASISTE', respondedBy: string, isLateAddition?: boolean) => Promise<boolean>;
 
   saveAttendanceSession: (sessionData: Omit<AttendanceSession, 'id' | 'updatedAt'> & { id?: string }) => AttendanceSession;
 
@@ -73,7 +82,7 @@ interface AppContextValue {
 
   addSocialEvent: (event: Omit<SocialEvent, 'id' | 'createdAt'>) => void;
   deleteSocialEvent: (id: string) => void;
-  submitSocialRsvp: (eventId: string, rsvp: Omit<SocialRsvp, 'id' | 'updatedAt'> & { id?: string }) => void;
+  submitSocialRsvp: (eventId: string, rsvp: Omit<SocialRsvp, 'id' | 'updatedAt'> & { id?: string }) => Promise<boolean>;
   toggleSocialPayment: (eventId: string, rsvpId: string) => void;
   importSocialRsvps: (eventId: string, rsvps: Omit<SocialRsvp, 'id' | 'updatedAt'>[]) => void;
 
@@ -132,25 +141,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [allTeamFormations, setAllTeamFormations] = useState<TeamFormationHistory[]>(() =>
     storageAdapter.get<TeamFormationHistory[]>('teamFormations', [])
   );
+  const [allCoaches, setAllCoaches] = useState<CoachUser[]>(() =>
+    storageAdapter.get<CoachUser[]>('coaches', [])
+  );
+  const [remoteReady, setRemoteReady] = useState(false);
 
   // Hydrate shared state from Vercel Upstash Redis on mount
   useEffect(() => {
-    storageAdapter.getRemote<Player[]>('players').then((v) => Array.isArray(v) && setAllPlayers(v));
-    storageAdapter.getRemote<Convocatoria[]>('convocatorias').then((v) => Array.isArray(v) && setAllConvocatorias(v));
-    storageAdapter.getRemote<AttendanceSession[]>('attendance').then((v) => Array.isArray(v) && setAllAttendance(v));
-    storageAdapter.getRemote<Notice[]>('notices').then((v) => Array.isArray(v) && setAllNotices(v));
-    storageAdapter.getRemote<FlagRecord[]>('flags').then((v) => Array.isArray(v) && setAllFlags(v));
-    storageAdapter.getRemote<SocialEvent[]>('socialEvents').then((v) => Array.isArray(v) && setAllSocialEvents(v));
-    storageAdapter
-      .getRemote<Record<DivisionId, DivisionSettings>>('settings')
-      .then((v) => v && typeof v === 'object' && !Array.isArray(v) && setAllSettings(v));
-    storageAdapter.getRemote<AuditLogEntry[]>('auditLog').then((v) => Array.isArray(v) && setAllAuditLog(v));
-    storageAdapter
-      .getRemote<Record<string, FlagRoundPlayer>>('flagRounds')
-      .then((v) => v && typeof v === 'object' && !Array.isArray(v) && setFlagRounds(v));
-    storageAdapter
-      .getRemote<TeamFormationHistory[]>('teamFormations')
-      .then((v) => Array.isArray(v) && setAllTeamFormations(v));
+    Promise.all([
+      storageAdapter.getRemote<Player[]>('players').then((v) => Array.isArray(v) && setAllPlayers(v)),
+      storageAdapter.getRemote<Convocatoria[]>('convocatorias').then((v) => Array.isArray(v) && setAllConvocatorias(v)),
+      storageAdapter.getRemote<AttendanceSession[]>('attendance').then((v) => Array.isArray(v) && setAllAttendance(v)),
+      storageAdapter.getRemote<Notice[]>('notices').then((v) => Array.isArray(v) && setAllNotices(v)),
+      storageAdapter.getRemote<FlagRecord[]>('flags').then((v) => Array.isArray(v) && setAllFlags(v)),
+      storageAdapter.getRemote<SocialEvent[]>('socialEvents').then((v) => Array.isArray(v) && setAllSocialEvents(v)),
+      storageAdapter
+        .getRemote<Record<DivisionId, DivisionSettings>>('settings')
+        .then((v) => v && typeof v === 'object' && !Array.isArray(v) && setAllSettings(v)),
+      storageAdapter.getRemote<AuditLogEntry[]>('auditLog').then((v) => Array.isArray(v) && setAllAuditLog(v)),
+      storageAdapter
+        .getRemote<Record<string, FlagRoundPlayer>>('flagRounds')
+        .then((v) => v && typeof v === 'object' && !Array.isArray(v) && setFlagRounds(v)),
+      storageAdapter
+        .getRemote<TeamFormationHistory[]>('teamFormations')
+        .then((v) => Array.isArray(v) && setAllTeamFormations(v)),
+      storageAdapter.getRemote<CoachUser[]>('coaches').then((v) => Array.isArray(v) && setAllCoaches(v)),
+    ]).finally(() => setRemoteReady(true));
   }, []);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -271,6 +287,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => allTeamFormations.filter((t) => t.divisionId === currentDivision),
     [allTeamFormations, currentDivision]
   );
+  const coaches = useMemo(
+    () => allCoaches.filter((c) => c.divisionId === currentDivision),
+    [allCoaches, currentDivision]
+  );
+  const canMarkSocialPayment = useMemo(() => {
+    if (isAdmin) return true;
+    if (!session) return false;
+    const match = coaches.find(
+      (c) => c.activo && c.nombre.toLowerCase() === session.actorName.toLowerCase()
+    );
+    return Boolean(match?.canMarkSocialPayment);
+  }, [isAdmin, session, coaches]);
 
   // Players CRUD
   const addPlayer = useCallback(
@@ -393,6 +421,74 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [session, currentDivision, logAudit, showToast]
   );
 
+  const promotePlayers = useCallback(
+    (ids: string[], targetDivision: DivisionId) => {
+      const idSet = new Set(ids);
+      setAllPlayers((prev) => {
+        const next = prev.map((p) =>
+          idSet.has(p.id)
+            ? { ...p, divisionId: targetDivision, updatedAt: new Date().toISOString() }
+            : p
+        );
+        storageAdapter.set('players', next);
+        return next;
+      });
+      if (session) {
+        logAudit(
+          currentDivision,
+          session.actorName,
+          session.role,
+          'MIGRACION_DIVISION',
+          'Jugador',
+          `${ids.length} registros`,
+          `Promovidos ${ids.length} jugadores de ${currentDivision} a ${targetDivision}`
+        );
+      }
+      showToast(`${ids.length} jugadores movidos a ${targetDivision}`);
+    },
+    [session, currentDivision, logAudit, showToast]
+  );
+
+  const addCoach = useCallback(
+    (data: Omit<CoachUser, 'id' | 'createdAt'>) => {
+      const created: CoachUser = { ...data, id: uid('coach'), createdAt: new Date().toISOString() };
+      setAllCoaches((prev) => {
+        const next = [...prev, created];
+        storageAdapter.set('coaches', next);
+        return next;
+      });
+      if (session) {
+        logAudit(data.divisionId, session.actorName, session.role, 'ALTA', 'Entrenador', created.id, created.nombre);
+      }
+      showToast(`Entrenador agregado: ${created.nombre}`);
+    },
+    [session, logAudit, showToast]
+  );
+
+  const updateCoach = useCallback(
+    (id: string, patch: Partial<CoachUser>) => {
+      setAllCoaches((prev) => {
+        const next = prev.map((c) => (c.id === id ? { ...c, ...patch } : c));
+        storageAdapter.set('coaches', next);
+        return next;
+      });
+      showToast('Entrenador actualizado');
+    },
+    [showToast]
+  );
+
+  const deleteCoach = useCallback(
+    (id: string) => {
+      setAllCoaches((prev) => {
+        const next = prev.filter((c) => c.id !== id);
+        storageAdapter.set('coaches', next);
+        return next;
+      });
+      showToast('Entrenador eliminado');
+    },
+    [showToast]
+  );
+
   const archivePlayer = useCallback(
     (id: string) => {
       updatePlayer(id, { activo: false }, 'Baja lógica (archivado)');
@@ -482,13 +578,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const submitRsvp = useCallback(
-    (
+    async (
       convId: string,
       playerId: string,
       estado: 'ASISTE' | 'NO_ASISTE',
       respondedBy: string,
       isLateAddition = false
-    ) => {
+    ): Promise<boolean> => {
+      const item = {
+        playerId,
+        estado,
+        respondedAt: new Date().toISOString(),
+        respondedBy,
+        isLateAddition,
+      };
       setAllConvocatorias((prev) => {
         const next = prev.map((c) => {
           if (c.id !== convId) return c;
@@ -497,18 +600,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             updatedAt: new Date().toISOString(),
             responses: {
               ...c.responses,
-              [playerId]: {
-                playerId,
-                estado,
-                respondedAt: new Date().toISOString(),
-                respondedBy,
-                isLateAddition,
-              },
+              [playerId]: item,
             },
           };
         });
-        storageAdapter.set('convocatorias', next);
+        window.localStorage.setItem('champa_infantiles_v1_convocatorias', JSON.stringify(next));
         return next;
+      });
+      const ok = await storageAdapter.patchRemote({
+        action: 'merge_rsvp',
+        targetId: convId,
+        itemId: playerId,
+        item,
       });
       if (session) {
         logAudit(
@@ -521,6 +624,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           `Jugador ${playerId}: ${estado}`
         );
       }
+      return ok;
     },
     [session, currentDivision, logAudit]
   );
@@ -636,7 +740,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const submitSocialRsvp = useCallback(
-    (eventId: string, rsvp: Omit<SocialRsvp, 'id' | 'updatedAt'> & { id?: string }) => {
+    async (
+      eventId: string,
+      rsvp: Omit<SocialRsvp, 'id' | 'updatedAt'> & { id?: string }
+    ): Promise<boolean> => {
       const id = rsvp.id ?? uid('srsvp');
       const entry: SocialRsvp = {
         ...rsvp,
@@ -647,10 +754,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const next = prev.map((ev) =>
           ev.id === eventId ? { ...ev, rsvps: { ...(ev.rsvps ?? {}), [id]: entry } } : ev
         );
-        storageAdapter.set('socialEvents', next);
+        window.localStorage.setItem('champa_infantiles_v1_socialEvents', JSON.stringify(next));
         return next;
       });
+      const ok = await storageAdapter.patchRemote({
+        action: 'merge_social_rsvp',
+        targetId: eventId,
+        itemId: id,
+        item: entry,
+      });
       showToast('Confirmación social registrada');
+      return ok;
     },
     [showToast]
   );
@@ -768,6 +882,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logout,
         setDivision,
         isAdmin,
+        remoteReady,
+        canMarkSocialPayment,
         players,
         allPlayers,
         convocatorias,
@@ -781,8 +897,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         importPlayers,
         updatePlayer,
         bulkUpdatePlayers,
+        promotePlayers,
         archivePlayer,
         deletePlayerPermanently,
+        coaches,
+        addCoach,
+        updateCoach,
+        deleteCoach,
         addConvocatoria,
         updateConvocatoria,
         deleteConvocatoria,

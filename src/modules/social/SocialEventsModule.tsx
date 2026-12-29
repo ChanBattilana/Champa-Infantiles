@@ -6,6 +6,8 @@ import { useApp } from '../../context/AppContext';
 export const SocialEventsModule: React.FC = () => {
   const {
     session,
+    isAdmin,
+    canMarkSocialPayment,
     socialEvents,
     addSocialEvent,
     deleteSocialEvent,
@@ -28,6 +30,7 @@ export const SocialEventsModule: React.FC = () => {
   const totalAdultos = confirmed.reduce((acc, r) => acc + r.adultos, 0);
   const totalMenores = confirmed.reduce((acc, r) => acc + r.menores, 0);
   const totalGeneral = totalAdultos + totalMenores;
+  const paidCount = confirmed.filter((r) => r.pagado).length;
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,13 +122,15 @@ export const SocialEventsModule: React.FC = () => {
             Control de familias, adultos/menores y estado de pago
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreate((v) => !v)}
-          className="h-9 px-3 bg-[#08244b] text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer self-start"
-        >
-          <Plus className="w-3.5 h-3.5" /> Nuevo evento
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="h-9 px-3 bg-[#08244b] text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer self-start"
+          >
+            <Plus className="w-3.5 h-3.5" /> Nuevo evento
+          </button>
+        )}
       </div>
 
       {showCreate && (
@@ -194,8 +199,8 @@ export const SocialEventsModule: React.FC = () => {
 
       {selected ? (
         <>
-          {/* 4 KPIs */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          {/* 5 KPIs incluyendo Pagaron */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
             <div className="bg-white border border-slate-300 rounded p-3">
               <p className="text-[10px] font-bold uppercase text-slate-500">Familias confirmadas</p>
               <p className="text-2xl font-bold text-[#08244b] tabular-nums mt-1">{confirmed.length}</p>
@@ -211,6 +216,12 @@ export const SocialEventsModule: React.FC = () => {
             <div className="bg-white border border-slate-300 rounded p-3">
               <p className="text-[10px] font-bold uppercase text-slate-500">Total general</p>
               <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-1">{totalGeneral}</p>
+            </div>
+            <div className="bg-emerald-50 border border-emerald-300 rounded p-3">
+              <p className="text-[10px] font-bold uppercase text-emerald-800">Han pagado</p>
+              <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-1">
+                {paidCount}/{confirmed.length}
+              </p>
             </div>
           </div>
 
@@ -282,8 +293,11 @@ export const SocialEventsModule: React.FC = () => {
                       <td className="p-2.5 text-right">
                         <button
                           type="button"
+                          disabled={!canMarkSocialPayment}
                           onClick={() => toggleSocialPayment(selected.id, r.id)}
-                          className={`px-2.5 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
+                          className={`px-2.5 py-1 rounded border text-[11px] font-semibold ${
+                            canMarkSocialPayment ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'
+                          } ${
                             r.pagado
                               ? 'bg-emerald-700 text-white border-emerald-700'
                               : 'bg-amber-50 text-amber-800 border-amber-300'

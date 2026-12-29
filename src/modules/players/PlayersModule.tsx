@@ -15,9 +15,8 @@ import {
   FileText,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import type { EquipoCategoria, Player, Sede } from '../../types/domain';
+import { DIVISIONS, type DivisionId, type EquipoCategoria, type Player, type Sede } from '../../types/domain';
 import { PlayerImporterModal } from './PlayerImporterModal';
-import { AdminOnlyOverlay } from '../../components/AdminOnlyOverlay';
 
 export const PlayersModule: React.FC = () => {
   const {
@@ -27,6 +26,7 @@ export const PlayersModule: React.FC = () => {
     addPlayer,
     updatePlayer,
     bulkUpdatePlayers,
+    promotePlayers,
     archivePlayer,
     deletePlayerPermanently,
     showToast,
@@ -40,6 +40,7 @@ export const PlayersModule: React.FC = () => {
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
   const [viewingPlayer, setViewingPlayer] = useState<Player | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [targetDivision, setTargetDivision] = useState<DivisionId>('M11');
 
   // Quick inline add state
   const [quickOpen, setQuickOpen] = useState(false);
@@ -325,6 +326,30 @@ export const PlayersModule: React.FC = () => {
             >
               Mover a EDP
             </button>
+            <div className="flex items-center gap-1 bg-white/10 rounded px-1.5 py-0.5">
+              <select
+                aria-label="División destino"
+                value={targetDivision}
+                onChange={(e) => setTargetDivision(e.target.value as DivisionId)}
+                className="bg-transparent text-white text-xs font-semibold focus:outline-none"
+              >
+                {DIVISIONS.map((d) => (
+                  <option key={d} value={d} className="text-slate-900">
+                    {d}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  promotePlayers(selectedIds, targetDivision);
+                  setSelectedIds([]);
+                }}
+                className="px-2 py-0.5 bg-[#f4ad18] text-[#08244b] rounded font-bold cursor-pointer"
+              >
+                Promover / Mover división
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setSelectedIds([])}
@@ -337,10 +362,6 @@ export const PlayersModule: React.FC = () => {
       )}
 
       {/* Table */}
-      <AdminOnlyOverlay
-        isAdmin={isAdmin}
-        message="La gestión del padrón y los datos médicos sensibles son exclusivos para administradores."
-      >
       <div className="bg-white border border-slate-300 rounded overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
@@ -359,7 +380,7 @@ export const PlayersModule: React.FC = () => {
               <th className="p-2.5">Equipo</th>
               <th className="p-2.5">Tel. Responsable</th>
               <th className="p-2.5 hidden sm:table-cell">Documentación</th>
-              {isAdmin && <th className="p-2.5 text-right">Acciones</th>}
+              <th className="p-2.5 text-right">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
@@ -468,57 +489,59 @@ export const PlayersModule: React.FC = () => {
                         {docOk ? 'Completa' : 'Incompleta'}
                       </span>
                     </td>
-                    {isAdmin && (
-                      <td className="p-2.5 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            title="Ver ficha"
-                            onClick={() => setViewingPlayer(p)}
-                            className="px-2 py-1 text-[11px] font-semibold border border-slate-300 text-slate-700 hover:bg-slate-100 rounded flex items-center gap-1 cursor-pointer"
-                          >
-                            <FileText className="w-3 h-3" /> Ficha
-                          </button>
-                          <button
-                            type="button"
-                            title="Editar ficha"
-                            onClick={() => setEditingPlayer(p)}
-                            className="px-2 py-1 text-[11px] font-semibold bg-[#08244b] text-white hover:bg-[#0f366e] rounded flex items-center gap-1 cursor-pointer"
-                          >
-                            <Edit3 className="w-3 h-3" /> Editar
-                          </button>
-                          {p.activo ? (
+                    <td className="p-2.5 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          title="Ver ficha"
+                          onClick={() => setViewingPlayer(p)}
+                          className="px-2 py-1 text-[11px] font-semibold border border-slate-300 text-slate-700 hover:bg-slate-100 rounded flex items-center gap-1 cursor-pointer"
+                        >
+                          <FileText className="w-3 h-3" /> Ficha
+                        </button>
+                        {isAdmin && (
+                          <>
                             <button
                               type="button"
-                              title="Archivar (baja lógica)"
-                              onClick={() => archivePlayer(p.id)}
-                              className="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded cursor-pointer"
+                              title="Editar ficha"
+                              onClick={() => setEditingPlayer(p)}
+                              className="px-2 py-1 text-[11px] font-semibold bg-[#08244b] text-white hover:bg-[#0f366e] rounded flex items-center gap-1 cursor-pointer"
                             >
-                              <Archive className="w-3.5 h-3.5" />
+                              <Edit3 className="w-3 h-3" /> Editar
                             </button>
-                          ) : (
-                            <>
+                            {p.activo ? (
                               <button
                                 type="button"
-                                title="Reactivar"
-                                onClick={() => updatePlayer(p.id, { activo: true }, 'Reactivado')}
-                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                                title="Archivar (baja lógica)"
+                                onClick={() => archivePlayer(p.id)}
+                                className="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded cursor-pointer"
                               >
-                                <RotateCcw className="w-3.5 h-3.5" />
+                                <Archive className="w-3.5 h-3.5" />
                               </button>
-                              <button
-                                type="button"
-                                title="Eliminar definitivamente"
-                                onClick={() => setConfirmDeleteId(p.id)}
-                                className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  title="Reactivar"
+                                  onClick={() => updatePlayer(p.id, { activo: true }, 'Reactivado')}
+                                  className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Eliminar definitivamente"
+                                  onClick={() => setConfirmDeleteId(p.id)}
+                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 );
               })
@@ -526,7 +549,6 @@ export const PlayersModule: React.FC = () => {
           </tbody>
         </table>
       </div>
-      </AdminOnlyOverlay>
 
       {/* Edit Side Panel (Admin) */}
       {editingPlayer && isAdmin && (
