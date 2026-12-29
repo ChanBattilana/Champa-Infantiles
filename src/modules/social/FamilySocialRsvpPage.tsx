@@ -1,18 +1,60 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChampaShield } from '../../components/ChampaShield';
 import { useApp } from '../../context/AppContext';
 import { Calendar, MapPin, CheckCircle2 } from 'lucide-react';
+import type { Player, SocialEvent } from '../../types/domain';
 
 interface FamilySocialRsvpPageProps {
   socialId: string;
 }
 
 export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ socialId }) => {
-  const { socialEvents, allPlayers, submitSocialRsvp, remoteReady } = useApp();
-  const ev = socialEvents.find((e) => e.id === socialId) ?? null;
+  const { allSocialEvents, allPlayers, submitSocialRsvp, remoteReady } = useApp();
+
+  const [fetchedEv, setFetchedEv] = useState<SocialEvent | null>(null);
+  const [fetchedPlayers, setFetchedPlayers] = useState<Player[] | null>(null);
+  const [fetching, setFetching] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setFetching(true);
+      setFetchError(null);
+      try {
+        const [eRes, pRes] = await Promise.all([
+          fetch('/api/store?key=socialEvents', { cache: 'no-store' }),
+          fetch('/api/store?key=players', { cache: 'no-store' }),
+        ]);
+        if (!eRes.ok || !pRes.ok) {
+          throw new Error(`Error API (${eRes.status}/${pRes.status})`);
+        }
+        const eData = (await eRes.json()) as { value?: SocialEvent[] };
+        const pData = (await pRes.json()) as { value?: Player[] };
+        if (!active) return;
+        const found = Array.isArray(eData.value)
+          ? eData.value.find((e) => e.id === socialId) ?? null
+          : null;
+        setFetchedEv(found);
+        if (Array.isArray(pData.value)) setFetchedPlayers(pData.value);
+      } catch (err) {
+        if (!active) return;
+        setFetchError(err instanceof Error ? err.message : 'Error de red al consultar la base de datos.');
+      } finally {
+        if (active) setFetching(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [socialId]);
+
+  const ev = fetchedEv ?? allSocialEvents.find((e) => e.id === socialId) ?? null;
+  const playersSource = fetchedPlayers ?? allPlayers;
 
   const divisionPlayers = ev
-    ? allPlayers
+    ? playersSource
         .filter((p) => p.divisionId === ev.divisionId && p.activo)
         .sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre))
     : [];
@@ -22,6 +64,7 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
   const [adultos, setAdultos] = useState(2);
   const [menores, setMenores] = useState(1);
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [doneName, setDoneName] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -31,7 +74,8 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
     if (!p) return;
     const familiaLabel = `${p.apellido}, ${p.nombre}`;
     setSaving(true);
-    await submitSocialRsvp(ev.id, {
+    setSubmitError(null);
+    const ok = await submitSocialRsvp(ev.id, {
       id: p.id,
       familia: familiaLabel,
       participa,
@@ -40,6 +84,10 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
       pagado: false,
     });
     setSaving(false);
+    if (!ok) {
+      setSubmitError('No se pudo guardar en el servidor. Verificá tu conexión e intentá nuevamente.');
+      return;
+    }
     setDoneName(familiaLabel);
   };
 
@@ -56,11 +104,19 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
           </div>
         </div>
 
-        {!remoteReady && !ev ? (
+        {(fetching || !remoteReady) && !ev ? (
           <div className="p-6 text-center text-xs text-slate-600">Cargando evento...</div>
+        ) : fetchError && !ev ? (
+          <div className="p-6 text-center space-y-2 text-xs text-red-700">
+            <p className="font-bold text-sm">Error al cargar el evento</p>
+            <p>{fetchError}</p>
+          </div>
         ) : !ev ? (
-          <div className="p-6 text-center text-xs text-slate-600">
-            Evento social no encontrado.
+          <div className="p-6 text-center space-y-2 text-xs text-slate-600">
+            <p className="font-bold text-slate-800 text-sm">Evento social no encontrado</p>
+            <p>
+              No se encontró un evento social con este enlace en el servidor. Verificá que el link sea correcto.
+            </p>
           </div>
         ) : doneName ? (
           <div className="p-6 text-center space-y-2">
@@ -150,6 +206,12 @@ export const FamilySocialRsvpPage: React.FC<FamilySocialRsvpPageProps> = ({ soci
                   />
                 </div>
               </div>
+            )}
+
+            {submitError && (
+              <p className="p-2 bg-red-50 border border-red-200 rounded text-xs text-red-700">
+                {submitError}
+              </p>
             )}
 
             <button

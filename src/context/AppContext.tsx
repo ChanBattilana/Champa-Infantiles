@@ -46,10 +46,12 @@ interface AppContextValue {
   players: Player[];
   allPlayers: Player[];
   convocatorias: Convocatoria[];
+  allConvocatorias: Convocatoria[];
   attendanceSessions: AttendanceSession[];
   notices: Notice[];
   flags: FlagRecord[];
   socialEvents: SocialEvent[];
+  allSocialEvents: SocialEvent[];
   settings: DivisionSettings;
   auditLog: AuditLogEntry[];
 
@@ -887,10 +889,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         players,
         allPlayers,
         convocatorias,
+        allConvocatorias,
         attendanceSessions,
         notices,
         flags,
         socialEvents,
+        allSocialEvents,
         settings,
         auditLog,
         addPlayer,

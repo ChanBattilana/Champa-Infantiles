@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChampaShield } from '../../components/ChampaShield';
 import { useApp } from '../../context/AppContext';
 import { Clock, MapPin, Lock, CheckCircle2 } from 'lucide-react';
+import type { Convocatoria, Player } from '../../types/domain';
 
 interface FamilyRsvpPageProps {
   convId: string;
@@ -18,11 +19,51 @@ function getThursdayCutoff(fechaHoraIso: string): Date {
 }
 
 export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
-  const { submitRsvp, convocatorias, allPlayers, remoteReady } = useApp();
+  const { submitRsvp, allConvocatorias, allPlayers, remoteReady } = useApp();
 
-  const conv = convocatorias.find((c) => c.id === convId) ?? null;
+  const [fetchedConv, setFetchedConv] = useState<Convocatoria | null>(null);
+  const [fetchedPlayers, setFetchedPlayers] = useState<Player[] | null>(null);
+  const [fetching, setFetching] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setFetching(true);
+      setFetchError(null);
+      try {
+        const [cRes, pRes] = await Promise.all([
+          fetch('/api/store?key=convocatorias', { cache: 'no-store' }),
+          fetch('/api/store?key=players', { cache: 'no-store' }),
+        ]);
+        if (!cRes.ok || !pRes.ok) {
+          throw new Error(`Error API (${cRes.status}/${pRes.status})`);
+        }
+        const cData = (await cRes.json()) as { value?: Convocatoria[] };
+        const pData = (await pRes.json()) as { value?: Player[] };
+        if (!active) return;
+        const found = Array.isArray(cData.value)
+          ? cData.value.find((c) => c.id === convId) ?? null
+          : null;
+        setFetchedConv(found);
+        if (Array.isArray(pData.value)) setFetchedPlayers(pData.value);
+      } catch (err) {
+        if (!active) return;
+        setFetchError(err instanceof Error ? err.message : 'Error de red al consultar la base de datos.');
+      } finally {
+        if (active) setFetching(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [convId]);
+
+  const conv = fetchedConv ?? allConvocatorias.find((c) => c.id === convId) ?? null;
+  const playersSource = fetchedPlayers ?? allPlayers;
   const divisionPlayers = conv
-    ? allPlayers
+    ? playersSource
         .filter((p) => p.divisionId === conv.divisionId && p.activo)
         .sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre))
     : [];
@@ -30,6 +71,7 @@ export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
   const [playerId, setPlayerId] = useState('');
   const [estado, setEstado] = useState<'ASISTE' | 'NO_ASISTE'>('ASISTE');
   const [confirmedPlayer, setConfirmedPlayer] = useState<{ name: string; estado: 'ASISTE' | 'NO_ASISTE' } | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const isClosed = conv ? new Date() > getThursdayCutoff(conv.fechaHora) : false;
 
@@ -41,8 +83,13 @@ export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
     const p = divisionPlayers.find((x) => x.id === playerId);
     if (!p) return;
     setSaving(true);
-    await submitRsvp(conv.id, p.id, estado, `Familia (${p.apellido}, ${p.nombre})`, false);
+    setSubmitError(null);
+    const ok = await submitRsvp(conv.id, p.id, estado, `Familia (${p.apellido}, ${p.nombre})`, false);
     setSaving(false);
+    if (!ok) {
+      setSubmitError('No se pudo guardar en el servidor. Verificá tu conexión e intentá nuevamente.');
+      return;
+    }
     setConfirmedPlayer({ name: `${p.apellido}, ${p.nombre}`, estado });
   };
 
@@ -59,15 +106,20 @@ export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
           </div>
         </div>
 
-        {!remoteReady && !conv ? (
+        {(fetching || !remoteReady) && !conv ? (
           <div className="p-6 text-center text-xs text-slate-600">
             Cargando convocatoria...
+          </div>
+        ) : fetchError && !conv ? (
+          <div className="p-6 text-center space-y-2 text-xs text-red-700">
+            <p className="font-bold text-sm">Error al cargar la convocatoria</p>
+            <p>{fetchError}</p>
           </div>
         ) : !conv ? (
           <div className="p-6 text-center space-y-2 text-xs text-slate-600">
             <p className="font-bold text-slate-800 text-sm">Convocatoria no encontrada</p>
             <p>
-              Esta convocatoria aún no está sincronizada en este dispositivo. Cuando conectemos la base de datos en Vercel, cualquier familia podrá confirmar desde cualquier celular.
+              No se encontró una convocatoria con este enlace en el servidor. Verificá que el link sea correcto o pedile uno actualizado al administrador.
             </p>
           </div>
         ) : (
@@ -183,12 +235,18 @@ export const FamilyRsvpPage: React.FC<FamilyRsvpPageProps> = ({ convId }) => {
                   </button>
                 </div>
 
+                {submitError && (
+                  <p className="p-2 bg-red-50 border border-red-200 rounded text-xs text-red-700">
+                    {submitError}
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={!playerId}
+                  disabled={!playerId || saving}
                   className="w-full h-11 bg-[#f4ad18] hover:bg-[#d9960b] disabled:opacity-40 text-[#08244b] font-bold text-sm rounded cursor-pointer"
                 >
-                  Confirmar
+                  {saving ? 'Guardando...' : 'Confirmar'}
                 </button>
               </form>
             )}
